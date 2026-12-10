@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed — 2026-12-11 — Terminology check before milestone 2.2 (documentation only)
+
+- Confirmed `tenant_id` is the only business identifier in the docs and code (no `business_id` or alternatives). Added the terminology rule to system architecture §5.1 and database design §1.2: tenant in code and schema, business in the UI.
+- Portal URL placeholders standardised to `{tenant}` (previously `{business}` in some places); duplicate Warehouse/Dispatch row removed from the API table; two prose uses of "brand" changed to "business".
+
 ### Added — 2026-12-11 — CI pipeline
 
 - `.github/workflows/ci.yml`: backend job (composer validate, Pint, PHPStan level 8, Pest on MySQL 8.4, composer audit) and frontend job (Vite build, Oxlint/Oxfmt, tsc, Vitest, npm audit). Actions pinned to commit SHAs; read-only permissions; no secrets.

@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Current implementation stage
 
@@ -17,22 +17,22 @@ _Last updated: 2026-12-10_
 
 ## Verification results (2026-12-10)
 
-| Check                                               | Result                                                                         |
-| --------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `docker compose config` / image build               | ✅                                                                             |
-| MySQL, Redis, Mailpit health checks                 | ✅ healthy                                                                     |
-| Migrations on MySQL                                 | ✅ 5 starter migrations ran (users, cache, jobs, passkeys, two-factor columns) |
-| HTTP: `/`, `/login`, `/register`, `/up`             | ✅ 200; `/dashboard` → 302 to `/login` for guests                              |
-| Browser render of `/login` (in-app browser)         | ✅ rendered, no console errors                                                 |
-| Vite dev server in Docker (HMR on `localhost:5173`) | ✅ serves assets; `public/hot` is removed on stop                              |
-| Production asset build (`npm run build`)            | ✅                                                                             |
-| Redis cache round-trip and `PING`                   | ✅                                                                             |
-| Pest (PHP)                                          | ✅ 42 passed (147 assertions), including 5 architecture tests                  |
-| Vitest (front end)                                  | ✅ 6 passed (2 files)                                                          |
-| Larastan level 8                                    | ✅ no errors (after fixing 10 nullable-user issues in starter kit controllers) |
-| Pint                                                | ✅                                                                             |
-| `vp check` (format + lint)                          | ✅                                                                             |
-| `tsc --noEmit`                                      | ✅                                                                             |
+| Check                                               | Result                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `docker compose config` / image build               | ✅                                                                                               |
+| MySQL, Redis, Mailpit health checks                 | ✅ healthy                                                                                       |
+| Migrations on MySQL                                 | ✅ 5 starter migrations ran (users, cache, jobs, passkeys, two-factor columns)                   |
+| HTTP: `/`, `/login`, `/register`, `/up`             | ✅ 200; `/dashboard` → 302 to `/login` for guests                                                |
+| Browser render of `/login` (in-app browser)         | ✅ rendered, no console errors                                                                   |
+| Vite dev server in Docker (HMR on `localhost:5173`) | ✅ serves assets; `public/hot` is removed on stop                                                |
+| Production asset build (`npm run build`)            | ✅                                                                                               |
+| Redis cache round-trip and `PING`                   | ✅                                                                                               |
+| Pest (PHP)                                          | ✅ 47 passed (157 assertions), including 5 architecture tests and 5 database-configuration tests |
+| Vitest (front end)                                  | ✅ 6 passed (2 files)                                                                            |
+| Larastan level 8                                    | ✅ no errors (after fixing 10 nullable-user issues in starter kit controllers)                   |
+| Pint                                                | ✅                                                                                               |
+| `vp check` (format + lint)                          | ✅                                                                                               |
+| `tsc --noEmit`                                      | ✅                                                                                               |
 
 ## Pending
 
@@ -40,7 +40,7 @@ _Last updated: 2026-12-10_
 - **Capacity:** pilot volumes are **provisional, configurable assumptions** ([docs/risks-and-decisions.md](docs/risks-and-decisions.md) §6), to be replaced by measured data after the historical import (3.2) and the first month of live use. Scaling path in §7.
 - **Operational prerequisites (per integration milestone, not blocking other work):** Shopify Partner account + dev store (3.2); Blue Dart documentation and credentials (4.2); Razorpay test keys and dev-store test transactions (4.4); sample COD remittance files and masked bank statements (4.5); platform Razorpay Subscriptions account (5.2). See [docs/roadmap.md](docs/roadmap.md).
 - **Provider verification (before the related milestones):** V-S2, V-S5, V-R5, V-R6, V-B1 to V-B4 ([docs/integration-design.md](docs/integration-design.md) §11).
-- **2.0:** private GitHub repository and first commit ✅ (2026-12-11). CI pipeline written and verified in a clean container (`.github/workflows/ci.yml`); it runs on GitHub once pushed.
+- **2.0:** private GitHub repository and first commit ✅ (2026-12-11). CI pipeline ✅ (`.github/workflows/ci.yml`, merged in PR #1; green on `main`). Dependabot active.
 - **2.2:** tenancy core (tenants, memberships, `TenantContext`, fail-closed scope, composite foreign keys, tenant isolation test harness).
 - **2.3–2.6:** identity and RBAC (spatie/permission teams, platform-admin guard), audit/status infrastructure, app shell and design system (ERP navigation and branding), integration framework (including Horizon).
 - **Phases 3–6:** all business modules, as listed in [docs/roadmap.md](docs/roadmap.md).
