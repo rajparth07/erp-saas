@@ -1,0 +1,88 @@
+# Development Status
+
+_Last updated: 2026-12-10_
+
+## Current implementation stage
+
+**Phase 2 – Project Foundation.** Milestone 2.1 (application skeleton) is complete and verified locally. **Architecture revision 2 was approved by the owner on 2026-12-10.** The private GitHub repository and the first commit are next, and need separate owner approval. Milestone 2.2 hasn't started.
+
+## Completed
+
+| Item                             | Notes                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Phase 1: Architecture & Planning | Revision 1 approved 2026-12-10. Revision 2 (architecture review: stage quantities, webhook idempotency, `requires_production`, backlog sheets, fulfilment strategies, refunds, COD/bank credits, schema validation, three portals) **approved 2026-12-10**. No open decisions ([docs/risks-and-decisions.md](docs/risks-and-decisions.md) §5).         |
+| 2.0 Environment                  | Project at `D:\ERP` (moved from `C:\dev\erp` on 2026-12-10; copy verified file by file, all checks re-run from D:), Git initialised (no commits, no remote). Docker stack built and running: PHP 8.4-FPM with Node 24, nginx, MySQL 8.4, Redis 7.4, Mailpit, plus the optional Vite dev server.                                                        |
+| 2.1 Application skeleton         | Laravel 13.46.0 from the official React starter kit (pinned commit `528c23b`): Inertia 3, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Fortify auth (registration, email verification, 2FA, passkeys, password confirmation), Wayfinder. Configured for MySQL (`erp`) and Redis (cache and queue); sessions in the database; mail sent to Mailpit. |
+| Testing tooling                  | Pest 4 running on MySQL (`erp_testing`), Pest architecture tests, Larastan level 8, Pint, Vitest 5 + React Testing Library (via Vite+), Oxlint/Oxfmt, `tsc`.                                                                                                                                                                                           |
+
+## Verification results (2026-12-10)
+
+| Check                                               | Result                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `docker compose config` / image build               | ✅                                                                             |
+| MySQL, Redis, Mailpit health checks                 | ✅ healthy                                                                     |
+| Migrations on MySQL                                 | ✅ 5 starter migrations ran (users, cache, jobs, passkeys, two-factor columns) |
+| HTTP: `/`, `/login`, `/register`, `/up`             | ✅ 200; `/dashboard` → 302 to `/login` for guests                              |
+| Browser render of `/login` (in-app browser)         | ✅ rendered, no console errors                                                 |
+| Vite dev server in Docker (HMR on `localhost:5173`) | ✅ serves assets; `public/hot` is removed on stop                              |
+| Production asset build (`npm run build`)            | ✅                                                                             |
+| Redis cache round-trip and `PING`                   | ✅                                                                             |
+| Pest (PHP)                                          | ✅ 42 passed (147 assertions), including 5 architecture tests                  |
+| Vitest (front end)                                  | ✅ 6 passed (2 files)                                                          |
+| Larastan level 8                                    | ✅ no errors (after fixing 10 nullable-user issues in starter kit controllers) |
+| Pint                                                | ✅                                                                             |
+| `vp check` (format + lint)                          | ✅                                                                             |
+| `tsc --noEmit`                                      | ✅                                                                             |
+
+## Pending
+
+- **Architecture review:** ✅ revision 2 approved 2026-12-10 (decisions A1–A9, Q15, Q16; final verification of portals, RTO/return lots, daily sheet and traceability).
+- **Capacity:** pilot volumes are **provisional, configurable assumptions** ([docs/risks-and-decisions.md](docs/risks-and-decisions.md) §6), to be replaced by measured data after the historical import (3.2) and the first month of live use. Scaling path in §7.
+- **Operational prerequisites (per integration milestone, not blocking other work):** Shopify Partner account + dev store (3.2); Blue Dart documentation and credentials (4.2); Razorpay test keys and dev-store test transactions (4.4); sample COD remittance files and masked bank statements (4.5); platform Razorpay Subscriptions account (5.2). See [docs/roadmap.md](docs/roadmap.md).
+- **Provider verification (before the related milestones):** V-S2, V-S5, V-R5, V-R6, V-B1 to V-B4 ([docs/integration-design.md](docs/integration-design.md) §11).
+- **2.0 (needs owner approval):** create the GitHub private repository and the first commit; then set up the CI pipeline (GitHub Actions running all the checks above).
+- **2.2:** tenancy core (tenants, memberships, `TenantContext`, fail-closed scope, composite foreign keys, tenant isolation test harness).
+- **2.3–2.6:** identity and RBAC (spatie/permission teams, platform-admin guard), audit/status infrastructure, app shell and design system (ERP navigation and branding), integration framework (including Horizon).
+- **Phases 3–6:** all business modules, as listed in [docs/roadmap.md](docs/roadmap.md).
+
+## Outstanding integrations
+
+No integration is implemented or verified. "Checked against documentation" means the design was compared with the provider's official docs; it isn't a test. No fake credentials are used outside automated tests.
+
+| Integration                           | Status                                                                                                                                                                                                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shopify                               | Not started. Webhook headers, HMAC, retry policy and `refundCreate` idempotency checked against the official documentation (2026-12-10); **not integration-tested**. Needs a Partner account, a development store, and a protected customer data access request. |
+| Razorpay (tenant payments)            | Not started. Webhook headers, refund idempotency and settlement recon checked against the official documentation (2026-12-10); **not integration-tested**. Shopify-initiated refund flow and transaction linking still need an integration test (V-R5, V-R6).    |
+| Blue Dart                             | Not started. No public API documentation; access, COD collection and remittance data must be obtained through the pilot business's Blue Dart account (V-B1 to V-B4).                                                                                             |
+| Razorpay Subscriptions (SaaS billing) | Not started. Needs the platform Razorpay account (milestone 5.2).                                                                                                                                                                                                |
+
+## Known issues
+
+- The starter kit's default UI (Laravel logo, sample dashboard, "Laravel" branding in places) is still in place. It will be replaced by the ERP app shell in milestone 2.5.
+- Wayfinder's generated TypeScript (`resources/js/{actions,routes,wayfinder}`) is git-ignored. It must be generated (by `npm run build`, the dev server, or `php artisan wayfinder:generate`) before `npm run types:check` on a fresh clone. CI will need this step.
+- `horizon` and `scheduler` services (profile `workers`) aren't usable until Laravel Horizon is installed in milestone 2.6.
+
+## Environment
+
+- Development machine: Windows 11, WSL2, Docker Desktop (engine 29.10.1, Compose v5.8.1), Git 2.55. PHP, Composer, MySQL and Node run inside Docker.
+- Docker Desktop is installed per-user at `%LOCALAPPDATA%\Programs\DockerDesktop`. Terminals opened before the installation need restarting to find `docker`.
+
+## Required environment variables
+
+See `.env.example`. Local values match `docker-compose.yml`:
+
+- **Database:** `DB_CONNECTION=mysql`, `DB_HOST=mysql`, `DB_DATABASE=erp`, `DB_USERNAME`/`DB_PASSWORD`
+- **Redis, cache, queue:** `REDIS_HOST=redis`, `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`
+- **Mail:** `MAIL_HOST=mailpit`, `MAIL_PORT=1025`
+- **App:** `APP_URL=http://localhost:8080`
+
+Variables still to come in later milestones:
+
+- `INTEGRATIONS_KEYRING`
+- `SHOPIFY_APP_CLIENT_ID`, `SHOPIFY_APP_CLIENT_SECRET`, `SHOPIFY_API_VERSION`
+- `SAAS_BILLING_RAZORPAY_*`
+- `SENTRY_LARAVEL_DSN`
+
+## Tests executed
+
+See "Verification results" above. All checks were run inside the `app` container on 2026-12-10.

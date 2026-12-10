@@ -1,0 +1,107 @@
+# Changelog
+
+All notable changes to this project are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Approved — 2026-12-10 — Architecture revision 2
+
+- The owner approved architecture revision 2, including the make-to-order returned-stock decision gate. All design documents marked approved. No open architecture decisions.
+
+### Changed — 2026-12-10 — Project moved to `D:\ERP`
+
+- Copied `C:\dev\erp` to `D:\ERP` with robocopy (367 files; SHA-256 identical). Git repository (no commits yet) and `.env` preserved; `.env` still ignored.
+- No configuration changes needed: Docker bind mounts are relative and the Compose project name is fixed (`erp`), so named volumes (MySQL data, `vendor`, `node_modules`, Redis) are reused.
+- Verified from D:: Docker stack healthy, migrations intact, Pest 42 passed, Vitest 6 passed, PHPStan level 8, Pint, `tsc`, Vite build, `/up` returns 200.
+- The original `C:\dev\erp` is kept until the owner approves deleting it.
+
+### Changed — 2026-12-10 — Final verification before approval (documentation only)
+
+- System architecture §5.4.1: separate dashboard, navigation and layout per portal; backend enforcement chain; portal-separation tests extended.
+- Database design: `returned_stock_lots` (one per RTO/return order line, inspection-gated usable quantity, CK against over-allocation), `inventory_reservations.returned_stock_lot_id`, returned-stock sheet-line columns, lot state machine, lock order, guarantees and integrity checks; traceability chain extended to reuse.
+- Workflows §3.2, §3.3 step 3, §3.4, new §3.7 (returned-stock lots on the sheet, make-to-order decision gate) and §3.8 (end-to-end traceability); §8.1 example.
+- Permissions `returned_stock.view`, `returned_stock.view_assigned`, `returned_stock.apply` (staff-only); tests, roadmap (2.5, 3.5, 3.8, 4.3, 4.6) and risk R27.
+
+### Changed — 2026-12-10 — Decisions Q15 and Q16 (documentation only)
+
+- Q16: no hard-coded volumes; configurable plan limits with per-tenant overrides (`tenant_feature_overrides`); provisional capacity assumptions and a staged scaling path (risks-and-decisions §6–§7). Incoming Shopify orders are never rejected for limits.
+- Q15: provider credentials, account access and sample statements are operational prerequisites of their integration milestones (risks-and-decisions §8, roadmap cross-cutting rules). Status wording clarified: provider details are checked against documentation, not integration-tested.
+- No architecture decisions remain open.
+
+### Changed — 2026-12-10 — Decision A8: reassigning released work (documentation only)
+
+- Released WIP is reassigned automatically only on an exact match of product, variant, size, colour, design and production specification (`spec_hash`), and never for customer-specific or personalised items.
+- `products.is_customer_specific`; requirement `personalisation_hash` and `is_customer_specific` snapshot; batch item `is_customer_specific`, `active_allocated_qty`, `released_capacity_qty`; `production_allocations.allocation_source`.
+- New `production_reallocation_requests` (Owner/Admin approval, `production.reallocation.approve`, staff-only).
+- Workflows §3.3, §3.5, §3.6 (new) and §8.1, tests and risks-and-decisions updated.
+
+### Changed — 2026-12-10 — RTO/returns integrated with production (documentation only)
+
+- Requirements keep an immutable snapshot of the Shopify order ID and name, order-line ID, variant, SKU, size, colour, design and original quantity; `quantity_held` added.
+- New `rto_items`; `return_items` and `rto_items` link to the requirement; `inspection_items.rto_item_id`; `batch_manufacturer_assignments` history; `production_allocations.production_sheet_line_id`.
+- New `production_impacts`, `production_impact_allocations` and append-only `production_impact_actions`; `v_order_line_trace` view.
+- Daily sheet generation checks every included order line for RTO/return records, holds affected unplanned quantity, and shows `held_qty`, impact flag, affected quantity and references per line; approval can't allocate held quantity.
+- Unsent batch allocations are released automatically; in-production quantity needs an owner/planner decision (continue for order, continue as stock, reduce batch, stop production) and is never cancelled silently.
+- Manufacturer portal shows and lets manufacturers acknowledge impacts on their own batches without customer PII; new permissions `production.impacts.*` (decide is staff-only).
+- Returned/RTO goods stay in quarantine until inspection and are never used automatically for make-to-order demand (decision A7).
+- Tests, ADR-18, roadmap milestones 3.5, 3.7, 4.3 and 4.6, risks R23–R24 updated.
+
+### Changed — 2026-12-10 — Owner decisions A1–A6 (documentation only)
+
+- **A1:** three tenant portals (Owner/Admin, Manufacturer, Warehouse/Dispatch) plus a separate platform admin interface; `tenant_user.portal_access`, `user_warehouse_access`, QC Inspector and Warehouse/Dispatch Staff roles, staff-only permissions.
+- **A2:** refunds for Shopify orders initiated through Shopify `refundCreate` with an idempotency key; `shopify_status`, `gateway_status` and `sync_state` on refunds; integration test gate before production.
+- **A3:** Shopify and Razorpay webhook headers, signatures, retry policies and refund idempotency verified against official documentation; webhook dedupe key changed to the provider-documented key (`X-Shopify-Webhook-Id`, `x-razorpay-event-id`) with `X-Shopify-Event-Id` kept for correlation; provider verification register (integration design §11).
+- **A4:** COD `delivered` state separate from `collected`; collection inference removed; manual confirmation with evidence; `reconciliation_actions` audit log. Blue Dart COD capabilities marked pending (nothing published).
+- **A5:** bank statement formats (configurable CSV mapping, extensible parsers), statement imports with file-hash and row-fingerprint duplicate detection, possible-duplicate review, rollback.
+- **A6:** QC-gate submissions by manufacturers and approval only by holders of `production.qc.approve`; approval audit trail.
+- Risks and decisions §5 split into confirmed decisions, provider verification items and open items; roadmap, README and status updated.
+
+### Changed — 2026-12-10 — Architecture review (design revision 2, documentation only)
+
+- **Database design** rewritten: per batch item × stage quantities (`production_item_stages`, append-only `production_stage_events`, QC gates, corrections); webhook uniqueness per tenant + integration + provider event ID, `webhook_rejections`, `platform_webhook_events`; `requires_production` and fulfilment strategy with variant overrides, snapshotted on order lines; quantity-based requirement lifecycle, snapshot daily sheets with backlog/WIP/cancellation buckets, `production_allocations` (removed the `current_sheet_id` cycle); refunds with `initiation_route`, `refund_items`, `refund_attempts`; `cod_receivables`, `bank_accounts`, `bank_credits`, `bank_credit_allocations`; `replenishment_rules`, `pick_lists`; MySQL 8.4 review (RESTRICT-only composite FKs, CHECKs, generated keys, no partitioning); integrity verification jobs.
+- **Workflows** rewritten for fulfilment strategies, backlog-aware sheets, stage-level production, refunds and COD, with the worked examples (100 T-shirts, Monday/Tuesday backlog, ₹2,000 COD).
+- **System architecture**: three portals (§5.4), module and status ownership, automations, testing strategy, ADR-11 to ADR-17.
+- **Integration design**: webhook pipeline, Shopify verification, refund routing, COD remittance and bank credits.
+- **Roadmap, risks and decisions, README, development status** updated. No application code changed.
+
+### Changed — 2026-12-10 — Secrets hygiene
+
+- `.gitignore` now also excludes private keys/certificates (`*.pem`, `*.key`, `*.p12`, …), credential/secret JSON files, `secrets/` directories, database dumps and private storage files. `.env.example` is labelled as a template with local-only defaults.
+
+### Added — 2026-12-10 — Phase 2.1: Application skeleton
+
+- Laravel 13.46.0 application from the official Laravel React starter kit (pinned commit `528c23b`): Inertia 3, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Fortify (registration, email verification, 2FA, passkeys, password confirmation), Wayfinder, Vite+.
+- Pest 4 + `pest-plugin-laravel`; `tests/Pest.php`; architecture tests (`tests/Arch`): no debug calls, PHP and security presets, controller and model rules.
+- Front-end testing: Vitest (via Vite+), React Testing Library, jsdom; sample tests for `cn`/`toUrl` and `Button`; `npm test` / `npm run test:watch`.
+- README setup instructions and everyday commands.
+
+### Changed — 2026-12-10
+
+- `.env.example` and `phpunit.xml`: MySQL (`erp` and `erp_testing`), Redis cache and queue, Mailpit, `APP_URL` on port 8080. Tests now run on MySQL instead of SQLite.
+- Larastan raised from level 7 to level 8. Fixed nullable-user handling in `ProfileController`, `SecurityController` and `ProfileUpdateRequest` using `#[CurrentUser]` injection.
+- Docker image: Node 24 added (the Wayfinder Vite plugin needs PHP during builds); `git safe.directory`, npm cache and psysh config directories set; `node_modules` named volume.
+- Vite dev server runs from the app image (profile `frontend`) with Docker-aware HMR settings. It is stopped with SIGINT so `public/hot` is cleaned up.
+- `.gitignore`: generated Wayfinder files, SSR build, fonts manifest.
+- Docs: architecture and roadmap updated to the actual tooling (Inertia 3; Vite+ Oxlint/Oxfmt replacing ESLint/Prettier; Vitest via Vite+; pinned starter kit).
+
+### Added — 2026-12-10 — Phase 2.0: Environment
+
+- Docker development stack: `docker-compose.yml` (app, nginx, mysql 8.4, redis 7.4, mailpit, plus optional vite, horizon and scheduler profiles), `docker/php/Dockerfile` (PHP 8.4-FPM with the required extensions, Composer and Xdebug), nginx/PHP/MySQL configuration, `erp_testing` database init script, `docker/scripts/bootstrap-laravel.sh`.
+- `.gitignore`, `.gitattributes` (LF line endings), `.editorconfig`.
+- Decision log (`docs/risks-and-decisions.md` §4).
+
+### Changed — 2026-12-10
+
+- Architecture approved by the owner; all documents marked approved; Laravel pinned to 13.x.
+- Project moved from the OneDrive folder to `C:\dev\erp`; Git repository initialised.
+- Local file storage uses Laravel's private local disk instead of a MinIO container.
+
+### Added — 2026-12-09 — Phase 1: Architecture & Planning
+
+- `docs/system-architecture.md`: stack, modular-monolith architecture, multi-tenancy model, RBAC, API, automation engine, queues, security, front end, testing, deployment, folder structure, ADRs.
+- `docs/database-design.md`: conventions, Mermaid ER diagrams, table definitions for all modules, state machines, integrity and concurrency guarantees, retention.
+- `docs/integration-design.md`: adapter contracts, webhook pipeline, Shopify, Razorpay, Blue Dart, other couriers, COD remittance, SaaS billing, integration testing.
+- `docs/workflows.md`: order → manufacturing → delivery, inventory, shipping, payments, RTO, returns/refunds, dashboard metric definitions.
+- `docs/roadmap.md`: phased roadmap with exit criteria.
+- `docs/risks-and-decisions.md`: risks, missing requirements, decisions needed.
+- `README.md`, `DEVELOPMENT_STATUS.md`, `CHANGELOG.md`.

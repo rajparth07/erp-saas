@@ -1,0 +1,84 @@
+# E-Commerce ERP SaaS Platform
+
+A multi-tenant ERP for e-commerce brands — initially fashion and apparel — covering Shopify order sync, automatic daily manufacturing sheets, production tracking, inventory, shipping (Blue Dart first), payments and reconciliation (Razorpay first), RTO, returns and refunds, and business analytics.
+
+> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Next: private GitHub repository and first commit (with owner approval), then milestone 2.2.**
+> The Laravel 13 + React starter kit is running in Docker. No ERP business modules exist yet. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+
+## Documentation
+
+| Document                                                   | Contents                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [docs/system-architecture.md](docs/system-architecture.md) | Technology stack, system architecture, modules, multi-tenancy, auth/RBAC, API, automation engine, queues, security, front end, testing, deployment, folder structure, ADRs                                                                                |
+| [docs/database-design.md](docs/database-design.md)         | Conventions, Mermaid ER diagrams, full table definitions (stage-level production quantities, requirements and sheets, fulfilment strategies, refunds, COD and bank credits), state machines, integrity/concurrency guarantees, MySQL 8.4 notes, retention |
+| [docs/integration-design.md](docs/integration-design.md)   | Adapter architecture, webhook pipeline, Shopify, Razorpay, Blue Dart, other couriers, COD remittance, bank statement import, SaaS billing, integration testing, provider verification register                                                            |
+| [docs/workflows.md](docs/workflows.md)                     | Order intake, fulfilment strategies, daily sheets with backlog, stage-level production, inventory, pick/pack, shipping, RTO, returns, refunds, COD collection → remittance → bank credit, metric definitions                                              |
+| [docs/roadmap.md](docs/roadmap.md)                         | Phased development plan with exit criteria                                                                                                                                                                                                                |
+| [docs/risks-and-decisions.md](docs/risks-and-decisions.md) | Technical risks, missing requirements, decisions, decision log, open items from the architecture review                                                                                                                                                   |
+| [CHANGELOG.md](CHANGELOG.md)                               | Change history                                                                                                                                                                                                                                            |
+
+## Technology
+
+Laravel 13 (PHP 8.4) · Inertia.js 3 · React 19 + TypeScript · Tailwind CSS 4 + shadcn/ui · Vite+ · MySQL 8.4 · Redis 7.4 (+ Horizon later) · Docker · Pest 4 · Vitest.
+
+## Setup
+
+### Prerequisites (Windows)
+
+1. **WSL2.** In an administrator PowerShell, run `wsl --install`, then restart the computer.
+2. **Docker Desktop** with the WSL2 backend, from the official Docker website or with `winget install Docker.DockerDesktop`.
+3. **Git.**
+4. Keep the repository at `D:\ERP`, outside OneDrive-synced folders. (It moved from `C:\dev\erp` on 2026-12-10 to save space on C:. Docker mounts are relative and the Compose project name is fixed as `erp`, so the existing volumes and database are reused.)
+5. Optional: Docker Desktop keeps images and volumes in its own disk image (about 5.6 GB, under `%LOCALAPPDATA%\Docker\wsl` by default). To move it off C:, use Docker Desktop → Settings → Resources → Advanced → Disk image location.
+
+### Local stack
+
+| Service                | Purpose                                         | Host port       |
+| ---------------------- | ----------------------------------------------- | --------------- |
+| `app`                  | PHP 8.4-FPM (Laravel)                           | —               |
+| `nginx`                | Web server                                      | `8080`          |
+| `mysql`                | MySQL 8.4 (`erp` and `erp_testing` databases)   | `3307`          |
+| `redis`                | Cache, queues, locks                            | `6380`          |
+| `mailpit`              | Catches outgoing email locally                  | `8025` (web UI) |
+| `vite`                 | Front-end dev server (profile `frontend`)       | `5173`          |
+| `horizon`, `scheduler` | Queue workers and scheduler (profile `workers`) | —               |
+
+PHP dependencies (`vendor/`) and `node_modules/` are kept in Docker named volumes for speed. They are therefore not visible on the Windows side.
+
+### First-time setup (fresh clone)
+
+The repository already contains the scaffolded application. `docker/scripts/bootstrap-laravel.sh` is only for recreating it from the starter kit.
+
+```powershell
+copy .env.example .env
+docker compose build
+docker compose up -d
+docker compose exec app composer install
+docker compose exec app npm install
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate
+docker compose exec app npm run build
+```
+
+Then open http://localhost:8080 for the app and http://localhost:8025 for Mailpit, which catches outgoing email such as verification and password-reset messages.
+
+> If `docker` is not recognised right after installing Docker Desktop, open a new terminal so it picks up the updated PATH.
+
+### Everyday commands
+
+| Task                                                  | Command                                                                                  |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Start / stop the stack                                | `docker compose up -d` / `docker compose stop`                                           |
+| Front-end dev server with hot reload                  | `docker compose --profile frontend up -d vite` (stop it with `docker compose stop vite`) |
+| Production asset build                                | `docker compose exec app npm run build`                                                  |
+| Shell in the app container                            | `docker compose exec app sh`                                                             |
+| Artisan                                               | `docker compose exec app php artisan <command>`                                          |
+| PHP tests (Pest, on the `erp_testing` MySQL database) | `docker compose exec app ./vendor/bin/pest`                                              |
+| Front-end tests (Vitest)                              | `docker compose exec app npm test`                                                       |
+| PHP static analysis (Larastan level 8)                | `docker compose exec app ./vendor/bin/phpstan analyse --memory-limit=1G`                 |
+| PHP code style (Pint)                                 | `docker compose exec app ./vendor/bin/pint` (`--test` to check only)                     |
+| Front-end lint + format (Oxlint/Oxfmt)                | `docker compose exec app npm run check` (`check:fix` to fix)                             |
+| TypeScript check                                      | `docker compose exec app npm run types:check`                                            |
+| Debug with Xdebug                                     | set `XDEBUG_MODE=debug` in `.env`, then `docker compose up -d app`                       |
+
+Connect a local database client to MySQL at `127.0.0.1:3307` (user `erp`, password from `.env`).
