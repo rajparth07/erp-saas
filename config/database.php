@@ -54,11 +54,15 @@ return [
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
-            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'collation' => env('DB_COLLATION', 'utf8mb4_0900_ai_ci'),
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // Set per session so every environment (Docker, CI, managed MySQL) behaves the same:
+            // READ COMMITTED with explicit FOR UPDATE locks, and UTC (database design §1).
+            'isolation_level' => env('DB_ISOLATION_LEVEL', 'READ COMMITTED'),
+            'timezone' => env('DB_TIMEZONE', '+00:00'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ], fn ($value) => $value !== null) : [],

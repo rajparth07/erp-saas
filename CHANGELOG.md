@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — 2026-12-11 — CI pipeline
+
+- `.github/workflows/ci.yml`: backend job (composer validate, Pint, PHPStan level 8, Pest on MySQL 8.4, composer audit) and frontend job (Vite build, Oxlint/Oxfmt, tsc, Vitest, npm audit). Actions pinned to commit SHAs; read-only permissions; no secrets.
+- `.github/dependabot.yml`: weekly grouped updates for GitHub Actions, Composer and npm.
+- `tests/Feature/Infrastructure/DatabaseConfigurationTest.php`: asserts MySQL 8.4+, READ COMMITTED, UTC, strict SQL mode, utf8mb4_0900_ai_ci.
+
+### Fixed — 2026-12-11
+
+- MySQL ignored `docker/mysql/my.cnf` (world-writable Windows bind mount), so the local server ran at REPEATABLE READ with default timeouts. Settings moved to `mysqld` flags in `docker-compose.yml`; `my.cnf` removed.
+- `config/database.php` (mysql): session `isolation_level` READ COMMITTED and `timezone` +00:00; default collation `utf8mb4_0900_ai_ci` (was `utf8mb4_unicode_ci`), matching the database design.
+- Feature tests no longer depend on compiled frontend assets (`withoutVite()` in `TestCase`); they failed on a fresh checkout.
+
 ### Added — 2026-12-11 — GitHub repository
 
 - First commit (`86c5680`, 203 files) pushed to the private GitHub repository `rajparth07/erp-saas` after a secrets scan. `.env`, dependencies, build output, logs, caches and database files excluded.
