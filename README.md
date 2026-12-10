@@ -2,7 +2,7 @@
 
 A multi-tenant ERP for e-commerce brands — initially fashion and apparel — covering Shopify order sync, automatic daily manufacturing sheets, production tracking, inventory, shipping (Blue Dart first), payments and reconciliation (Razorpay first), RTO, returns and refunds, and business analytics.
 
-> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Code is in the private GitHub repository `rajparth07/erp-saas` (first commit 2026-12-11). Next: CI pipeline and milestone 2.2, on owner approval.**
+> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Code is in the private GitHub repository `rajparth07/erp-saas` (first commit 2026-12-11). CI runs on every push and pull request. Milestone 2.2 (tenancy core) is in review.**
 > The Laravel 13 + React starter kit is running in Docker. No ERP business modules exist yet. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
 ## Documentation
@@ -77,19 +77,26 @@ Then open http://localhost:8080 for the app and http://localhost:8025 for Mailpi
 
 ### Everyday commands
 
-| Task                                                  | Command                                                                                  |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Start / stop the stack                                | `docker compose up -d` / `docker compose stop`                                           |
-| Front-end dev server with hot reload                  | `docker compose --profile frontend up -d vite` (stop it with `docker compose stop vite`) |
-| Production asset build                                | `docker compose exec app npm run build`                                                  |
-| Shell in the app container                            | `docker compose exec app sh`                                                             |
-| Artisan                                               | `docker compose exec app php artisan <command>`                                          |
-| PHP tests (Pest, on the `erp_testing` MySQL database) | `docker compose exec app ./vendor/bin/pest`                                              |
-| Front-end tests (Vitest)                              | `docker compose exec app npm test`                                                       |
-| PHP static analysis (Larastan level 8)                | `docker compose exec app ./vendor/bin/phpstan analyse --memory-limit=1G`                 |
-| PHP code style (Pint)                                 | `docker compose exec app ./vendor/bin/pint` (`--test` to check only)                     |
-| Front-end lint + format (Oxlint/Oxfmt)                | `docker compose exec app npm run check` (`check:fix` to fix)                             |
-| TypeScript check                                      | `docker compose exec app npm run types:check`                                            |
-| Debug with Xdebug                                     | set `XDEBUG_MODE=debug` in `.env`, then `docker compose up -d app`                       |
+| Task                                                  | Command                                                                                                   |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Start / stop the stack                                | `docker compose up -d` / `docker compose stop`                                                            |
+| Front-end dev server with hot reload                  | `docker compose --profile frontend up -d vite` (stop it with `docker compose stop vite`)                  |
+| Production asset build                                | `docker compose exec app npm run build`                                                                   |
+| Shell in the app container                            | `docker compose exec app sh`                                                                              |
+| Artisan                                               | `docker compose exec app php artisan <command>`                                                           |
+| PHP tests (Pest, on the `erp_testing` MySQL database) | `docker compose exec app ./vendor/bin/pest`                                                               |
+| Front-end tests (Vitest)                              | `docker compose exec app npm test`                                                                        |
+| PHP static analysis (Larastan level 8)                | `docker compose exec app ./vendor/bin/phpstan analyse --memory-limit=1G`                                  |
+| PHP code style (Pint)                                 | `docker compose exec app ./vendor/bin/pint` (`--test` to check only)                                      |
+| Front-end lint + format (Oxlint/Oxfmt)                | `docker compose exec app npm run check` (`check:fix` to fix)                                              |
+| TypeScript check                                      | `docker compose exec app npm run types:check`                                                             |
+| Sample businesses (local only)                        | `docker compose exec app php artisan db:seed` (adds Demo Apparel and Sample Threads; skips existing ones) |
+| Debug with Xdebug                                     | set `XDEBUG_MODE=debug` in `.env`, then `docker compose up -d app`                                        |
+
+The seeder creates `test@example.com` plus one owner per sample business (`owner@demo-apparel.test`, `owner@sample-threads.test`); their password is the `UserFactory` default. Open a business at `/app/{slug}` once the app shell exists (milestone 2.3). The seeder refuses to run outside the local and testing environments.
+
+### Multi-tenancy in code
+
+Every business-owned table uses `$table->tenantOwned()` and references other business-owned tables with `$table->tenantForeignId(...)` (composite foreign key, RESTRICT). Its model uses `BelongsToTenant`. Tenant routes use `['auth', 'tenant']` and must be added to `tests/TenantIsolation/registry.php`, or CI fails. Queued jobs that touch business data implement `TenantAware` with `InteractsWithTenant`. Use `TenantCache` and `TenantRule` instead of the plain cache and `exists`/`unique` rules. See system architecture §5.2.1.
 
 Connect a local database client to MySQL at `127.0.0.1:3307` (user `erp`, password from `.env`).

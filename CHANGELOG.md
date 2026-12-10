@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — 2026-12-11 — Milestone 2.2: tenancy core
+
+- Migrations: `tenants` [G][SD], `tenant_user` [T], `tenant_sequences` [T]. Blueprint macros `tenantOwned()`, `tenantForeignId()` (composite FK, RESTRICT), `timestampsMs()`, `softDeletesMs()`.
+- `app/Domain/Tenancy`: `TenantContext` (scoped singleton, fails closed, `runAs()`, logged `bypass()`), `BelongsToTenant` trait and `TenantScope`, models `Tenant`, `TenantMembership`, `TenantSequence`, enums, `CreateTenant` and `NextSequenceNumber` actions, tenant-aware job support, `TenantCache`, `TenantRule`.
+- `ResolveTenant` middleware (alias `tenant`), running before route model binding.
+- `User::memberships()`.
+- `LocalTenantSeeder`: two sample businesses, local and testing environments only.
+- Tests: context, scope, composite-FK rejection (test-only fixture tables), schema conventions for every tenant-owned table, middleware statuses, route binding, jobs (including a real queue worker and failed jobs), cache/locks/paths, validation, onboarding, sequences, multi-process sequence concurrency, reusable tenant isolation harness with route coverage check, architecture rules.
+
+### Fixed — 2026-12-11
+
+- `tests/Arch` was not listed in `phpunit.xml`, so the architecture tests never ran in `php artisan test` or CI. Added the `Arch`, `TenantIsolation` and `Concurrency` suites.
+- `DatabaseSeeder` no longer disables model events (tenant-owned rows get `tenant_id` and ULIDs from them).
+
 ### Changed — 2026-12-11 — Terminology check before milestone 2.2 (documentation only)
 
 - Confirmed `tenant_id` is the only business identifier in the docs and code (no `business_id` or alternatives). Added the terminology rule to system architecture §5.1 and database design §1.2: tenant in code and schema, business in the UI.
