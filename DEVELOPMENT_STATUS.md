@@ -40,7 +40,7 @@ _Last updated: 2026-12-10_
 - **Capacity:** pilot volumes are **provisional, configurable assumptions** ([docs/risks-and-decisions.md](docs/risks-and-decisions.md) §6), to be replaced by measured data after the historical import (3.2) and the first month of live use. Scaling path in §7.
 - **Operational prerequisites (per integration milestone, not blocking other work):** Shopify Partner account + dev store (3.2); Blue Dart documentation and credentials (4.2); Razorpay test keys and dev-store test transactions (4.4); sample COD remittance files and masked bank statements (4.5); platform Razorpay Subscriptions account (5.2). See [docs/roadmap.md](docs/roadmap.md).
 - **Provider verification (before the related milestones):** V-S2, V-S5, V-R5, V-R6, V-B1 to V-B4 ([docs/integration-design.md](docs/integration-design.md) §11).
-- **2.0:** private GitHub repository and first commit ✅ (2026-12-11). Remaining: CI pipeline (GitHub Actions running all the checks above), on owner approval.
+- **2.0:** private GitHub repository and first commit ✅ (2026-12-11). CI pipeline written and verified in a clean container (`.github/workflows/ci.yml`); it runs on GitHub once pushed.
 - **2.2:** tenancy core (tenants, memberships, `TenantContext`, fail-closed scope, composite foreign keys, tenant isolation test harness).
 - **2.3–2.6:** identity and RBAC (spatie/permission teams, platform-admin guard), audit/status infrastructure, app shell and design system (ERP navigation and branding), integration framework (including Horizon).
 - **Phases 3–6:** all business modules, as listed in [docs/roadmap.md](docs/roadmap.md).
@@ -60,6 +60,7 @@ No integration is implemented or verified. "Checked against documentation" means
 
 - The starter kit's default UI (Laravel logo, sample dashboard, "Laravel" branding in places) is still in place. It will be replaced by the ERP app shell in milestone 2.5.
 - Wayfinder's generated TypeScript (`resources/js/{actions,routes,wayfinder}`) is git-ignored. It must be generated (by `npm run build`, the dev server, or `php artisan wayfinder:generate`) before `npm run types:check` on a fresh clone. CI will need this step.
+- Fixed 2026-12-11: MySQL had been ignoring `docker/mysql/my.cnf` since 2.1 (Windows bind mounts are world-writable, and MySQL skips such files), so the local server ran at REPEATABLE READ. Settings are now `mysqld` flags in `docker-compose.yml` and per-session in `config/database.php`. The five starter tables in the local `erp` database were created with `utf8mb4_unicode_ci`; new tables use `utf8mb4_0900_ai_ci`. The test database is rebuilt on every run, so it is unaffected.
 - `horizon` and `scheduler` services (profile `workers`) aren't usable until Laravel Horizon is installed in milestone 2.6.
 
 ## Environment

@@ -1757,7 +1757,7 @@ Refunds created **outside** the ERP (Shopify admin, Razorpay dashboard) arrive b
 
 ### 6.5 Transactions and isolation
 
-- MySQL runs at **READ COMMITTED** (set in `docker/mysql/my.cnf` and in production): fewer gap locks and deadlocks, with correctness provided by explicit `FOR UPDATE` row locks and unique keys rather than by isolation level.
+- MySQL runs at **READ COMMITTED**, set per session by the application (`config/database.php` `isolation_level`, plus `time_zone` +00:00), so it holds on any server, including managed MySQL. Docker and CI also start `mysqld` with the same flags, and a Pest test checks the session settings: fewer gap locks and deadlocks, with correctness provided by explicit `FOR UPDATE` row locks and unique keys rather than by isolation level.
 - Lock order for multi-row operations: tenant sequence → order → order items → requirements → batch items → item stages → stock levels → returned-stock lots → payments/refunds, each set in ascending `id`.
 - External API calls never happen inside a DB transaction. Pattern: commit intent (`refunds.status = queued`, `shipments.booking_state = requested`) → queued job calls the provider → commit the result. A scheduled **sweeper** re-dispatches records stuck in `queued`/`requested` (outbox-lite), so a lost queue message can't strand an operation.
 

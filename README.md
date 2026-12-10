@@ -31,6 +31,17 @@ Laravel 13 (PHP 8.4) · Inertia.js 3 · React 19 + TypeScript · Tailwind CSS 4 
 4. Keep the repository at `D:\ERP`, outside OneDrive-synced folders. (It moved from `C:\dev\erp` on 2026-12-10 to save space on C:. Docker mounts are relative and the Compose project name is fixed as `erp`, so the existing volumes and database are reused.)
 5. Optional: Docker Desktop keeps images and volumes in its own disk image (about 5.6 GB, under `%LOCALAPPDATA%\Docker\wsl` by default). To move it off C:, use Docker Desktop → Settings → Resources → Advanced → Disk image location.
 
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+
+| Job      | Checks                                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Backend  | `composer validate`, Pint, PHPStan level 8, Pest on MySQL 8.4 (same server flags as Docker), `composer audit`           |
+| Frontend | Vite build (generates Wayfinder types), Oxlint + Oxfmt (`npm run check`), `tsc`, Vitest, `npm audit --audit-level=high` |
+
+Actions are pinned to commit SHAs. The workflow has read-only permissions and uses no secrets. Dependabot (`.github/dependabot.yml`) opens weekly update PRs for Actions, Composer and npm.
+
 ### Local stack
 
 | Service                | Purpose                                         | Host port       |

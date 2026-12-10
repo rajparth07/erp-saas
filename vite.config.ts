@@ -4,25 +4,41 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+
+// Vitest sets VITEST before it loads this file, and it loads it in "serve" mode.
+// The Laravel plugin (asset pipeline, dev-server hot file, and a guard that refuses to
+// start the HMR server when CI is set) and Wayfinder (runs `php artisan` to generate
+// route types) serve the dev server and the production build only, so unit tests
+// don't load them. Everything else (React, Inertia, Tailwind) is shared.
+const isVitest = process.env.VITEST !== undefined;
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
-        laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
-            refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                }),
-            ],
-        }),
+        ...(isVitest
+            ? []
+            : [
+                  laravel({
+                      input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                      refresh: true,
+                      fonts: [
+                          bunny('Instrument Sans', {
+                              weights: [400, 500, 600],
+                          }),
+                      ],
+                  }),
+              ]),
         inertia(),
         react({ compiler: true }),
         tailwindcss(),
-        wayfinder({
-            formVariants: true,
-        }),
+        ...(isVitest
+            ? []
+            : [
+                  wayfinder({
+                      formVariants: true,
+                  }),
+              ]),
     ]),
     server: {
         // Inside Docker the dev server must listen on all interfaces, while the browser
@@ -48,6 +64,11 @@ export default defineConfig({
         },
     },
     test: {
+        // The Laravel plugin provides this alias for the dev server and build; tests
+        // don't load that plugin, so declare it here (same mapping as tsconfig.json).
+        alias: {
+            '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
+        },
         environment: 'jsdom',
         include: ['resources/js/**/*.test.{ts,tsx}'],
         setupFiles: ['resources/js/test/setup.ts'],
