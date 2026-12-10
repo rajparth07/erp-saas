@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — 2026-12-11 — GitHub repository
+
+- First commit (`86c5680`, 203 files) pushed to the private GitHub repository `rajparth07/erp-saas` after a secrets scan. `.env`, dependencies, build output, logs, caches and database files excluded.
+
 ### Approved — 2026-12-10 — Architecture revision 2
 
 - The owner approved architecture revision 2, including the make-to-order returned-stock decision gate. All design documents marked approved. No open architecture decisions.

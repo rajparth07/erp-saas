@@ -10,7 +10,7 @@ Docs: system architecture, database design + ER diagrams, integration design, wo
 
 **Revision 2 (architecture review):** stage-level production quantities, integration-scoped webhook idempotency, `requires_production` + fulfilment strategies, backlog-aware daily sheets, single-route refunds, COD collection/remittance/bank credit, three portals, MySQL 8.4 schema validation, render-checked diagrams.
 
-**Exit:** ✅ revision 2 approved by the owner on 2026-12-10. All decisions are recorded in [risks-and-decisions.md](risks-and-decisions.md) §5; none are open. Then: create the private GitHub repository `erp` and make the first commit (owner approval required), and start 2.2.
+**Exit:** ✅ revision 2 approved by the owner on 2026-12-10. All decisions are recorded in [risks-and-decisions.md](risks-and-decisions.md) §5; none are open. Then: ✅ private GitHub repository `rajparth07/erp-saas` created and first commit pushed (2026-12-11); next, milestone 2.2 on owner approval.
 
 ---
 
