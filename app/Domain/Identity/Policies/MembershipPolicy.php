@@ -12,6 +12,11 @@ final class MembershipPolicy extends TenantPolicy
         return $this->allows($user, 'team.view');
     }
 
+    public function view(User $user, TenantMembership $membership): bool
+    {
+        return $this->allows($user, 'team.view', $membership);
+    }
+
     public function update(User $user, TenantMembership $membership): bool
     {
         return $this->allows($user, 'team.manage', $membership);

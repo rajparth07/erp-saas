@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Idempotency\Middleware\EnsureIdempotency;
+use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsurePlatformAdminActive;
 use App\Http\Middleware\EnsurePortalAccess;
@@ -31,15 +33,16 @@ return Application::configure(basePath: dirname(__DIR__))
             // controller namespace and portal check; all resolve the business first.
             $tenantStack = ['web', 'auth', 'verified', 'tenant'];
 
-            Route::middleware([...$tenantStack, 'portal:app', 'tenant.2fa'])
+            // idempotent: Idempotency-Key handling for POST requests, after the business checks.
+            Route::middleware([...$tenantStack, 'portal:app', 'tenant.2fa', 'idempotent'])
                 ->prefix('app/{tenant}')->name('app.')
                 ->group(base_path('routes/app.php'));
 
-            Route::middleware([...$tenantStack, 'portal:manufacturer', 'tenant.2fa'])
+            Route::middleware([...$tenantStack, 'portal:manufacturer', 'tenant.2fa', 'idempotent'])
                 ->prefix('portal/{tenant}')->name('portal.')
                 ->group(base_path('routes/portal.php'));
 
-            Route::middleware([...$tenantStack, 'portal:warehouse', 'tenant.2fa'])
+            Route::middleware([...$tenantStack, 'portal:warehouse', 'tenant.2fa', 'idempotent'])
                 ->prefix('warehouse/{tenant}')->name('warehouse.')
                 ->group(base_path('routes/warehouse.php'));
 
@@ -50,6 +53,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Every request gets an ID first, so all later log entries, jobs and audit rows carry it.
+        $middleware->prepend(AssignRequestId::class);
+
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(prepend: [UseSessionCookie::class.':web'], append: [
@@ -80,6 +86,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => ResolveTenant::class,
             'portal' => EnsurePortalAccess::class,
             'tenant.2fa' => RequireTenantTwoFactor::class,
+            'idempotent' => EnsureIdempotency::class,
         ]);
         $middleware->prependToPriorityList(SubstituteBindings::class, ResolveTenant::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsurePortalAccess::class);

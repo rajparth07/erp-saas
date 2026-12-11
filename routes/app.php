@@ -6,9 +6,12 @@
 | registered in tests/TenantIsolation/registry.php.
 */
 
+use App\Http\Controllers\App\ActivityController;
+use App\Http\Controllers\App\AttachmentController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\InvitationController;
 use App\Http\Controllers\App\MemberController;
+use App\Http\Controllers\App\NotificationController;
 use App\Http\Controllers\App\RoleController;
 use App\Http\Controllers\App\SecuritySettingsController;
 use App\Http\Controllers\App\TeamController;
@@ -19,6 +22,14 @@ Route::get('/', DashboardController::class)->name('dashboard');
 
 Route::get('team', [TeamController::class, 'index'])->name('team.index');
 Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
+Route::get('activity', [ActivityController::class, 'index'])->name('activity.index');
+
+// Files: a policy check, then a short-lived signed link.
+Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
+
+// In-app notifications of the signed-in user in this business.
+Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification')->name('notifications.read');
 
 // Changes to team access and security settings need a recent password confirmation.
 Route::middleware(RequirePassword::class)->group(function (): void {

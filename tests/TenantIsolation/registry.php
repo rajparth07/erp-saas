@@ -8,10 +8,14 @@
 |   TenantRoutes::register('/app/{tenant}/orders/{record}', fn () => Order::factory()->create(), ['GET', 'PUT']);
 */
 
+use App\Domain\Attachments\Enums\AttachmentCategory;
+use App\Domain\Attachments\Models\Attachment;
 use App\Domain\Identity\Enums\SystemRole;
 use App\Domain\Identity\Models\Invitation;
+use App\Domain\Notifications\Models\BusinessDatabaseNotification;
 use App\Domain\Tenancy\Models\TenantMembership;
 use App\Models\User;
+use Illuminate\Support\Str;
 use Tests\TenantIsolation\TenantRoutes;
 
 TenantRoutes::markLoaded();
@@ -26,10 +30,42 @@ $invitation = fn () => Invitation::query()->create([
     'expires_at' => now()->addDay(),
 ]);
 
+// A file attached to a member record (visible to whoever may view the member). No file is
+// stored: the route only checks access and signs a link.
+$attachment = function (): Attachment {
+    $membership = TenantMembership::factory()->create();
+
+    return Attachment::query()->create([
+        'ulid' => (string) Str::ulid(),
+        'attachable_type' => $membership->getMorphClass(),
+        'attachable_id' => $membership->id,
+        'category' => AttachmentCategory::Report,
+        'disk' => 'attachments',
+        'path' => 'tenants/test/report/'.Str::lower((string) Str::ulid()).'.pdf',
+        'original_name' => 'report.pdf',
+        'mime_type' => 'application/pdf',
+        'size_bytes' => 10,
+        'checksum_sha256' => str_repeat('0', 64),
+    ]);
+};
+
+// An in-app notification of the business's first member (its owner, who the harness acts as).
+$notification = fn (): BusinessDatabaseNotification => BusinessDatabaseNotification::query()->create([
+    'id' => (string) Str::uuid(),
+    'type' => 'test.notification',
+    'notifiable_type' => (new User)->getMorphClass(),
+    'notifiable_id' => TenantMembership::query()->orderBy('id')->value('user_id'),
+    'data' => ['message' => 'Test'],
+]);
+
 // Owner/Admin portal
 TenantRoutes::register('/app/{tenant}');
 TenantRoutes::register('/app/{tenant}/team');
 TenantRoutes::register('/app/{tenant}/roles');
+TenantRoutes::register('/app/{tenant}/activity');
+TenantRoutes::register('/app/{tenant}/attachments/{record}', $attachment);
+TenantRoutes::register('/app/{tenant}/notifications/read-all', methods: ['POST']);
+TenantRoutes::register('/app/{tenant}/notifications/{record}/read', $notification, ['POST']);
 TenantRoutes::register('/app/{tenant}/settings/security', methods: ['GET', 'PUT']);
 TenantRoutes::register('/app/{tenant}/team/invitations', methods: ['POST']);
 TenantRoutes::register('/app/{tenant}/team/invitations/{record}', $invitation, ['DELETE']);

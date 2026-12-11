@@ -2,7 +2,7 @@
 
 A multi-tenant ERP for e-commerce brands — initially fashion and apparel — covering Shopify order sync, automatic daily manufacturing sheets, production tracking, inventory, shipping (Blue Dart first), payments and reconciliation (Razorpay first), RTO, returns and refunds, and business analytics.
 
-> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Code is in the private GitHub repository `rajparth07/erp-saas` (first commit 2026-12-11). CI runs on every push and pull request. Milestone 2.2 (tenancy core) is merged; milestone 2.3 (identity, RBAC and portals) is merged.**
+> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Code is in the private GitHub repository `rajparth07/erp-saas` (first commit 2026-12-11). CI runs on every push and pull request. Milestone 2.2 (tenancy core) is merged; milestone 2.3 (identity, RBAC and portals) is merged; milestone 2.4 (audit and status infrastructure) is in review.**
 > The Laravel 13 + React starter kit is running in Docker. No ERP business modules exist yet. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
 ## Documentation
@@ -92,6 +92,7 @@ Then open http://localhost:8080 for the app and http://localhost:8025 for Mailpi
 | TypeScript check                                      | `docker compose exec app npm run types:check`                                                                                                                         |
 | Sample businesses (local only)                        | `docker compose exec app php artisan db:seed` (adds Demo Apparel and Sample Threads; skips existing ones)                                                             |
 | Default roles for existing businesses                 | `docker compose exec app php artisan identity:seed-default-roles` (additive; never removes or changes roles)                                                          |
+| Delete expired idempotency keys (scheduled daily)     | `docker compose exec app php artisan idempotency:prune`                                                                                                               |
 | Create a platform admin                               | `docker compose exec app php artisan platform:create-admin you@example.com --name="Your Name"` (prompts for the password; prints the 2FA key and recovery codes once) |
 | Debug with Xdebug                                     | set `XDEBUG_MODE=debug` in `.env`, then `docker compose up -d app`                                                                                                    |
 
@@ -100,5 +101,9 @@ The seeder creates `test@example.com` plus one owner per sample business (`owner
 ### Multi-tenancy in code
 
 Every business-owned table uses `$table->tenantOwned()` and references other business-owned tables with `$table->tenantForeignId(...)` (composite foreign key, RESTRICT). Its model uses `BelongsToTenant`. Tenant routes go in `routes/app.php`, `routes/portal.php` or `routes/warehouse.php` (the portal middleware is applied there) and must be added to `tests/TenantIsolation/registry.php`, or CI fails. Check permissions through policies (extend `Identity\Policies\TenantPolicy`); read roles only through `Identity\Support\Roles` and `MemberRoles`. Queued jobs that touch business data implement `TenantAware` with `InteractsWithTenant`. Don't use raw queries (`DB::table`, `DB::select`, `whereRaw`, …) in `app/` or `routes/`: an architecture test fails unless the file is on its reviewed allowlist with a reason. Use `TenantCache` and `TenantRule` instead of the plain cache and `exists`/`unique` rules. See system architecture §5.2.1.
+
+### Audit, status changes, files and notifications in code
+
+Record security- and business-critical actions with `Audit\Actions\RecordAudit` (it redacts secrets and adds the actor, IP address and request ID); never write `audit_logs` or `status_transitions` directly. Give every status column a string enum that implements `Audit\Contracts\StateMachineStatus` (use `HasTransitions`) and change it only with `Audit\Actions\TransitionStatus`, which validates the move, locks the row and writes the history in one transaction. Store uploads with `Attachments\Actions\StoreAttachment` and link to them through `/app/{tenant}/attachments/{ulid}` (policy check, then a 5-minute signed link). Notifications about a business's work extend `Notifications\Support\BusinessNotification`. Clients that may retry a POST send an `Idempotency-Key` header. See system architecture §6.5.
 
 Connect a local database client to MySQL at `127.0.0.1:3307` (user `erp`, password from `.env`).

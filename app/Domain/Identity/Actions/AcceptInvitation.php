@@ -2,12 +2,16 @@
 
 namespace App\Domain\Identity\Actions;
 
+use App\Domain\Audit\Actions\RecordAudit;
+use App\Domain\Audit\Enums\AuditEvent;
+use App\Domain\Audit\Support\Actor;
 use App\Domain\Identity\Exceptions\AccessRuleViolation;
 use App\Domain\Identity\Models\Invitation;
 use App\Domain\Identity\Support\AccessRules;
 use App\Domain\Identity\Support\MemberRoles;
 use App\Domain\Identity\Support\Roles;
 use App\Domain\Tenancy\Enums\MembershipStatus;
+use App\Domain\Tenancy\Enums\Portal;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Models\TenantMembership;
 use App\Domain\Tenancy\Support\TenantContext;
@@ -23,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class AcceptInvitation
 {
-    public function __construct(private readonly TenantContext $context) {}
+    public function __construct(private readonly TenantContext $context, private readonly RecordAudit $audit) {}
 
     /**
      * @throws ValidationException
@@ -73,6 +77,11 @@ final class AcceptInvitation
             MemberRoles::set($membership, $role);
 
             $locked->forceFill(['accepted_at' => now(), 'accepted_by' => $user->id])->save();
+
+            $this->audit->handle(AuditEvent::InvitationAccepted, $membership, new: [
+                'role' => $role->name,
+                'portal_access' => array_map(fn (Portal $portal) => $portal->value, $portals),
+            ], metadata: ['invitation_id' => $locked->id], actor: Actor::user($user));
 
             return $membership;
         }));

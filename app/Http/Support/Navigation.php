@@ -27,6 +27,7 @@ final class Navigation
                 ['title' => 'Team', 'route' => 'app.team.index', 'icon' => 'team', 'permission' => 'team.view'],
                 ['title' => 'Roles', 'route' => 'app.roles.index', 'icon' => 'roles', 'permission' => 'roles.view'],
                 ['title' => 'Security', 'route' => 'app.settings.security.edit', 'icon' => 'settings', 'permission' => 'settings.manage'],
+                ['title' => 'Activity', 'route' => 'app.activity.index', 'icon' => 'activity', 'permission' => 'audit.view'],
             ],
             Portal::Manufacturer => [
                 ['title' => 'Dashboard', 'route' => 'portal.dashboard', 'icon' => 'dashboard', 'permission' => null],

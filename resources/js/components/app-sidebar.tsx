@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Activity,
     Building2,
     KeyRound,
     LayoutGrid,
@@ -26,6 +27,7 @@ const icons: Record<string, LucideIcon> = {
     team: Users,
     roles: KeyRound,
     settings: ShieldCheck,
+    activity: Activity,
 };
 
 const portalLabels: Record<string, string> = {

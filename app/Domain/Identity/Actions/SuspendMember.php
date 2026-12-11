@@ -2,6 +2,8 @@
 
 namespace App\Domain\Identity\Actions;
 
+use App\Domain\Audit\Actions\RecordAudit;
+use App\Domain\Audit\Enums\AuditEvent;
 use App\Domain\Identity\Exceptions\AccessRuleViolation;
 use App\Domain\Identity\Support\AccessRules;
 use App\Domain\Tenancy\Enums\MembershipStatus;
@@ -15,6 +17,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class SuspendMember
 {
+    public function __construct(private readonly RecordAudit $audit) {}
+
     /**
      * @throws ValidationException
      */
@@ -29,5 +33,7 @@ final class SuspendMember
 
         $membership->status = MembershipStatus::Suspended;
         $membership->save();
+
+        $this->audit->handle(AuditEvent::MemberSuspended, $membership, old: ['status' => 'active'], new: ['status' => 'suspended'], metadata: ['user_id' => $membership->user_id]);
     }
 }

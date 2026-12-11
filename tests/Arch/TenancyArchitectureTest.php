@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenancy\Models\Tenant;
@@ -21,6 +22,15 @@ const GLOBAL_DOMAIN_MODELS = [Tenant::class, PlatformAdmin::class];
  */
 const TENANT_MODELS_WITHOUT_SCOPE = [
     Role::class => 'The permission package filters roles by tenant_id (team key) and caches every business\'s roles together; a global scope would corrupt that cache. Queried only through App\\Domain\\Identity\\Support\\Roles.',
+];
+
+/**
+ * Models whose rows may have no business (tenant_id NULL for platform events), with the reason.
+ * Read only through their module's reader, which filters by business. Owner approval, milestone
+ * 2.4 (2026-12-12).
+ */
+const PLATFORM_EVENT_MODELS = [
+    AuditLog::class => 'Platform events (sign-in attempts, platform admin actions) belong to no business. Written only by RecordAudit; read only through App\\Domain\\Audit\\Support\\AuditLogs.',
 ];
 
 /**
@@ -49,6 +59,7 @@ it('requires BelongsToTenant on every business-owned domain model', function ():
     $missing = collect($models)
         ->reject(fn (string $model) => in_array($model, GLOBAL_DOMAIN_MODELS, true))
         ->reject(fn (string $model) => array_key_exists($model, TENANT_MODELS_WITHOUT_SCOPE))
+        ->reject(fn (string $model) => array_key_exists($model, PLATFORM_EVENT_MODELS))
         ->reject(fn (string $model) => in_array(BelongsToTenant::class, class_uses_recursive($model), true))
         ->values()
         ->all();
@@ -65,6 +76,16 @@ it('still guards writes on tenant models that are filtered by other means', func
 it('queries roles only through the Identity module', function (): void {
     $offenders = collect(Finder::create()->files()->name('*.php')->in([app_path(), base_path('routes')])->notPath('Domain/Identity'))
         ->filter(fn ($file) => preg_match('/\bRole::(query|where|find|all|create|findByName|findOrCreate|findById)\b|->(assignRole|syncRoles|removeRole|givePermissionTo|syncPermissions|revokePermissionTo)\s*\(/', $file->getContents()) === 1)
+        ->map(fn ($file) => $file->getRelativePathname())
+        ->values()
+        ->all();
+
+    expect($offenders)->toBe([]);
+});
+
+it('uses the audit log and status history only through the Audit module', function (): void {
+    $offenders = collect(Finder::create()->files()->name('*.php')->in([app_path(), base_path('routes')])->notPath('Domain/Audit'))
+        ->filter(fn ($file) => preg_match('/\b(AuditLog|StatusTransition)::(query|create|forceCreate|insert|where|find|all|withoutGlobalScopes?)\b|new\s+(AuditLog|StatusTransition)\s*\(/', $file->getContents()) === 1)
         ->map(fn ($file) => $file->getRelativePathname())
         ->values()
         ->all();

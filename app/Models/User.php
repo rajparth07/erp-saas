@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Notifications\Models\BusinessDatabaseNotification;
 use App\Domain\Tenancy\Models\TenantMembership;
 use App\Domain\Tenancy\Support\TenantContext;
 use Database\Factories\UserFactory;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -122,6 +124,17 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function memberships(): HasMany
     {
         return $this->hasMany(TenantMembership::class);
+    }
+
+    /**
+     * In-app notifications, stored per business (notifications [T]). Tenant-filtered like every
+     * business record, so only the current business's notifications are returned.
+     *
+     * @return MorphMany<BusinessDatabaseNotification, $this>
+     */
+    public function notifications(): MorphMany
+    {
+        return $this->morphMany(BusinessDatabaseNotification::class, 'notifiable')->latest();
     }
 
     /**

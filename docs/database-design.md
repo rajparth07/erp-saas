@@ -594,30 +594,41 @@ tenant_sequences [T]
   sequence_key VARCHAR(32), prefix VARCHAR(16), next_value BIGINT UNSIGNED, padding TINYINT UNSIGNED
   UQ(tenant_id, sequence_key)
 
-audit_logs [AO]
-  tenant_id → tenants NULL (simple FK; NULL = platform event), actor_type, actor_id, event VARCHAR(96),
-  auditable_type, auditable_id, old_values JSON (redacted), new_values JSON (redacted), metadata JSON,
-  ip_address, user_agent, request_id, created_at
-  IX(tenant_id, auditable_type, auditable_id), IX(tenant_id, event, created_at)
+audit_logs [AO]           -- implemented in 2.4
+  tenant_id → tenants NULL (RESTRICT; NULL = platform event), actor_type VARCHAR(16) (user|platform_admin|system),
+  actor_id NULL, event VARCHAR(96), auditable_type VARCHAR(96) NULL, auditable_id NULL,
+  old_values JSON NULL (redacted), new_values JSON NULL (redacted), metadata JSON NULL (redacted),
+  ip_address VARCHAR(45) NULL, user_agent VARCHAR(255) NULL, request_id VARCHAR(128) NULL, created_at DATETIME(3)
+  UQ(tenant_id, id), IX(tenant_id, auditable_type, auditable_id), IX(tenant_id, event, created_at), IX(tenant_id, created_at)
+  -- the only tenant_id that may be NULL (documented exception in SchemaConventionsTest); no updated_at;
+  -- written only by RecordAudit; kept indefinitely for now (archiving later)
 
-status_transitions [T][AO]
-  subject_type, subject_id, field VARCHAR(32), from_status NULL, to_status, reason NULL,
-  source VARCHAR(16) (ui|api|webhook|job|system), actor_type, actor_id, metadata JSON, occurred_at
+status_transitions [T][AO]  -- implemented in 2.4
+  subject_type VARCHAR(96), subject_id, field VARCHAR(32), from_status VARCHAR(32) NULL, to_status VARCHAR(32),
+  reason VARCHAR(500) NULL, source VARCHAR(16) (ui|api|webhook|job|system), actor_type VARCHAR(16), actor_id NULL,
+  metadata JSON NULL, request_id VARCHAR(128) NULL, occurred_at DATETIME(3), created_at DATETIME(3)
   IX(tenant_id, subject_type, subject_id, occurred_at)
 
-idempotency_keys [T]     -- API Idempotency-Key header
-  scope VARCHAR(96), idem_key VARCHAR(128), request_hash CHAR(64), response_status, response_body, expires_at
-  UQ(tenant_id, scope, idem_key)
+idempotency_keys [T]     -- Idempotency-Key header (POST); implemented in 2.4
+  scope VARCHAR(96) (user + route), idem_key VARCHAR(128), request_hash CHAR(64), status VARCHAR(16) (processing|completed),
+  response_status NULL, response_content_type NULL, response_body MEDIUMTEXT NULL, response_location NULL,
+  expires_at DATETIME(3) (24 h), created_at/updated_at (ms)
+  UQ(tenant_id, scope, idem_key), IX(tenant_id, expires_at)
 
-attachments [T]
-  attachable_type, attachable_id, category VARCHAR(32)
+attachments [T]          -- implemented in 2.4
+  ulid CHAR(26) UQ (used in URLs), attachable_type VARCHAR(96), attachable_id, category VARCHAR(32)
   -- label|artwork|stage_photo|qc_photo|invoice|sheet_export|remittance_file|bank_statement|return_photo|report
-  disk, path (tenants/{ulid}/…), original_name, mime_type, size_bytes, checksum_sha256, uploaded_by → users NULL
-  IX(tenant_id, attachable_type, attachable_id)
+  disk VARCHAR(32), path VARCHAR(512) (tenants/{business ulid}/{category}/{yyyy}/{mm}/{random}.{ext}),
+  original_name, mime_type (detected from content), size_bytes, checksum_sha256 CHAR(64), uploaded_by → users NULL,
+  created_at/updated_at (ms)
+  IX(tenant_id, attachable_type, attachable_id), UQ(disk, path)
 
-comments [T][SD]           commentable morph, user_id → users, body TEXT
-notifications              Laravel standard + tenant_id
-notification_preferences [T]  user_id → users, event_key, channels JSON, UQ(tenant_id, user_id, event_key)
+comments [T][SD]           commentable morph, user_id → users, body TEXT   -- deferred to 3.4 (owner decision, 2.4)
+notifications [T]          -- implemented in 2.4: Laravel standard (uuid id) + tenant_id
+  type VARCHAR(191) (event key), notifiable_type VARCHAR(96), notifiable_id, data TEXT, read_at NULL,
+  created_at/updated_at (ms); UQ(tenant_id, id), IX(tenant_id, notifiable_type, notifiable_id, read_at)
+notification_preferences [T]  -- implemented in 2.4 (2.4 also grants the new `audit.view` permission to existing Owner/Admin roles: additive data migration)
+  user_id → users, event_key VARCHAR(96), channels JSON (database|mail), UQ(tenant_id, user_id, event_key)
 ```
 
 ### 3.2 SaaS subscription and billing (platform-level, separate from tenant payments)

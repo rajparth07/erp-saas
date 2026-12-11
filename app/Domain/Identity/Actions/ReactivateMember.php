@@ -2,6 +2,8 @@
 
 namespace App\Domain\Identity\Actions;
 
+use App\Domain\Audit\Actions\RecordAudit;
+use App\Domain\Audit\Enums\AuditEvent;
 use App\Domain\Identity\Support\AccessRules;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Models\TenantMembership;
@@ -14,6 +16,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class ReactivateMember
 {
+    public function __construct(private readonly RecordAudit $audit) {}
+
     /**
      * @throws ValidationException
      */
@@ -21,8 +25,11 @@ final class ReactivateMember
     {
         AccessRules::assertActorMayChange($actor, $membership);
 
+        $previous = $membership->status->value;
         $membership->status = MembershipStatus::Active;
         $membership->joined_at ??= now();
         $membership->save();
+
+        $this->audit->handle(AuditEvent::MemberReactivated, $membership, old: ['status' => $previous], new: ['status' => 'active'], metadata: ['user_id' => $membership->user_id]);
     }
 }

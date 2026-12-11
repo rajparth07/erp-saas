@@ -2,6 +2,8 @@
 
 namespace App\Domain\Identity\Actions;
 
+use App\Domain\Audit\Actions\RecordAudit;
+use App\Domain\Audit\Enums\AuditEvent;
 use App\Domain\Identity\Exceptions\AccessRuleViolation;
 use App\Domain\Identity\Models\Invitation;
 use App\Domain\Identity\Notifications\BusinessInvitation;
@@ -23,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class InviteMember
 {
-    public function __construct(private readonly TenantContext $context) {}
+    public function __construct(private readonly TenantContext $context, private readonly RecordAudit $audit) {}
 
     /**
      * @param  list<Portal>  $portals
@@ -65,6 +67,13 @@ final class InviteMember
                 'expires_at' => $expiresAt,
             ]);
         });
+
+        $this->audit->handle(AuditEvent::InvitationSent, $invitation, new: [
+            'email' => $email,
+            'role' => $role->name,
+            'portal_access' => array_map(fn (Portal $portal) => $portal->value, $portals),
+            'expires_at' => $expiresAt->toIso8601String(),
+        ]);
 
         $url = URL::temporarySignedRoute('invitations.show', $expiresAt, ['token' => $token]);
 
