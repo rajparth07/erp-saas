@@ -5,7 +5,11 @@ use App\Domain\Identity\Support\MemberRoles;
 use App\Domain\Identity\Support\Roles;
 use App\Domain\Tenancy\Models\TenantMembership;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
+use Spatie\Permission\Models\Permission;
+use Tests\Fixtures\Identity\CheckPermissionJob;
 use Tests\Support\Tenancy;
 
 /*
@@ -61,4 +65,22 @@ it('keeps roles out of the serialised user', function (): void {
     Tenancy::as($this->a, fn () => $user->checkPermissionTo('team.view'));
 
     expect($user->toArray())->not->toHaveKey('roles')->not->toHaveKey('permissions');
+});
+
+it('drops a worker\'s in-memory permission list before each queued job', function (): void {
+    $user = Tenancy::memberWithRole($this->a, SystemRole::FinanceManager);
+    expect(Tenancy::as($this->a, fn () => $user->fresh()->checkPermissionTo('refunds.approve')))->toBeTrue();
+
+    // Another process removes the permission from the role and clears the shared cache.
+    $roleId = Tenancy::as($this->a, fn () => Roles::find('finance_manager')->id);
+    $permissionId = Permission::query()->where('name', 'refunds.approve')->value('id');
+    DB::table('role_has_permissions')->where(['role_id' => $roleId, 'permission_id' => $permissionId])->delete();
+    app('cache')->store()->forget(config('permission.cache.key'));
+
+    // This process still holds the old list in memory...
+    expect(Tenancy::as($this->a, fn () => $user->fresh()->checkPermissionTo('refunds.approve')))->toBeTrue();
+
+    // ...until the next queued job starts.
+    Queue::connection('sync')->push(new CheckPermissionJob($this->a->id, $user->id));
+    expect(CheckPermissionJob::$result)->toBeFalse();
 });

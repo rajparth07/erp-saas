@@ -39,13 +39,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Minimum length 12 everywhere (system architecture §6.3). The breached-password check calls
         // an external service, so it runs in production only.
+        // At least 12 characters; in production also not found in known data breaches. No
+        // composition rules (mixed case, symbols): they don't add real strength (NIST SP 800-63B).
         Password::defaults(fn (): Password => app()->isProduction()
-            ? Password::min(12)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols()
-                ->uncompromised()
+            ? Password::min(12)->uncompromised()
             : Password::min(12),
         );
 

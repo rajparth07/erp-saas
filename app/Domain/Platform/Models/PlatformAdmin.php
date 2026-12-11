@@ -30,6 +30,15 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class PlatformAdmin extends Authenticatable
 {
+    /**
+     * Match the column default, so a new model is complete before it is reloaded.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'status' => 'active',
+    ];
+
     public function isActive(): bool
     {
         return $this->status === 'active';

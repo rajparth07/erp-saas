@@ -61,6 +61,28 @@ final class AccessRules
     }
 
     /**
+     * A manufacturer membership stays a manufacturer membership, and a staff membership stays
+     * staff: the manufacturer portal can't be added to or removed from an existing membership.
+     * Until manufacturer memberships are linked to a manufacturer (milestone 3.6), the portal is
+     * what makes someone a manufacturer member, so this keeps staff-only permissions away from
+     * them permanently.
+     *
+     * @param  list<Portal>  $portals
+     *
+     * @throws ValidationException
+     */
+    public static function assertMembershipKindUnchanged(TenantMembership $membership, array $portals): void
+    {
+        $isManufacturer = $membership->canUsePortal(Portal::Manufacturer);
+
+        if ($isManufacturer !== in_array(Portal::Manufacturer, $portals, true)) {
+            throw AccessRuleViolation::on('portal_access', $isManufacturer
+                ? 'A manufacturer member can only use the manufacturer portal. Staff need their own invitation.'
+                : 'A staff member can\'t be moved to the manufacturer portal. Manufacturers need their own invitation.');
+        }
+    }
+
+    /**
      * A Business Owner always keeps the Owner/Admin portal, so a business can't lose its owner's
      * access to team and settings.
      *
