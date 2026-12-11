@@ -3,11 +3,11 @@
 namespace App\Domain\Tenancy\Models;
 
 use App\Domain\Tenancy\Support\BelongsToTenant;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\DateFormat;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 /**
  * A per-business document number counter: tenant_sequences [T]. Read and advanced only through
@@ -19,8 +19,8 @@ use Illuminate\Support\Carbon;
  * @property string $prefix
  * @property int $next_value
  * @property int $padding
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 #[Table('tenant_sequences')]
 #[DateFormat('Y-m-d H:i:s.v')]

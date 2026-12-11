@@ -1,11 +1,20 @@
 <?php
 
+use App\Http\Controllers\Account\BusinessesController;
+use App\Http\Controllers\Account\InvitationResponseController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    // Landing page after sign-in (Fortify home): the user's business, or a list to choose from.
+    Route::get('businesses', [BusinessesController::class, 'index'])->name('businesses.index');
+    Route::redirect('dashboard', '/businesses')->name('dashboard');
 });
+
+// Emailed invitation links (signature checked in the controller, which shows an expired state).
+Route::get('invitations/{token}', [InvitationResponseController::class, 'show'])->name('invitations.show');
+Route::post('invitations/{token}/accept', [InvitationResponseController::class, 'accept'])->middleware(['auth', 'throttle:10,1'])->name('invitations.accept');
+Route::post('invitations/{token}/register', [InvitationResponseController::class, 'register'])->middleware(['guest', 'throttle:6,1'])->name('invitations.register');
 
 require __DIR__.'/settings.php';

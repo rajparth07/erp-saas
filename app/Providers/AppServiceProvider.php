@@ -37,14 +37,19 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
+        // Minimum length 12 everywhere (system architecture §6.3). The breached-password check calls
+        // an external service, so it runs in production only.
+        Password::defaults(fn (): Password => app()->isProduction()
             ? Password::min(12)
                 ->mixedCase()
                 ->letters()
                 ->numbers()
                 ->symbols()
                 ->uncompromised()
-            : null,
+            : Password::min(12),
         );
+
+        // The business-user session cookie name, before the platform routes switch to their own.
+        config(['session.tenant_cookie' => config('session.cookie')]);
     }
 }

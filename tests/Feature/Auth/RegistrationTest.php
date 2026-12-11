@@ -29,11 +29,12 @@ class RegistrationTest extends TestCase
         $response = $this->post(route('register.store'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            'business_name' => 'Test Apparel',
+            'password' => 'correct-horse-battery',
+            'password_confirmation' => 'correct-horse-battery',
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('businesses.index', absolute: false));
     }
 }

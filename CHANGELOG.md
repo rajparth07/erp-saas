@@ -4,6 +4,34 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — 2026-12-11 — Milestone 2.3: identity, RBAC and portals
+
+- spatie/laravel-permission 8.6 in teams mode (`team_foreign_key = tenant_id`), with the business taken from `TenantContext` (`TenantTeamResolver`). Own migration: `roles` is tenant-owned with `UNIQUE(tenant_id, id)`; pivots carry `tenant_id` (RESTRICT) and composite keys.
+- `app/Domain/Identity`: permission catalogue (60 permissions, staff-only flags), `SystemRole` (10 default roles), role seeding on business creation (`TenantCreated` event), `identity:seed-default-roles` command, access rules (staff-only never on manufacturer members, manufacturer portal exclusive, last owner protected, no self-suspension), invitations (signed 7-day links, hashed tokens, queued email), team actions, `TenantPolicy` base and policies.
+- Portals: `EnsurePortalAccess`, `routes/app.php`, `routes/portal.php`, `routes/warehouse.php`, server-built navigation, Owner/Admin, Manufacturer and Warehouse/Dispatch home pages (no figures yet), team, roles (read-only) and business security pages.
+- `app/Domain/Platform`: `platform_admins` table, `platform` guard, `/platform` with its own session cookie, password + TOTP/recovery-code sign-in, `platform:create-admin` command.
+- Account: `users.status`, `last_login_at`, `locale`; disabled accounts are signed out; per-business 2FA requirement; `/businesses` landing and chooser; invitation acceptance and sign-up from an invitation link.
+- Tests: roles and permissions per business, access rules, portal separation, platform sign-in and session separation, invitations, team management, sign-up, landing, account security, portal architecture; all new tenant routes in the isolation harness, which now runs each route as the role that uses it.
+
+### Fixed — 2026-12-11 — Milestone 2.3 review (before merge)
+
+- **C1:** a Business Admin could promote themselves to Business Owner, invite owners, and suspend or lock out the real owner. Now nobody changes their own membership, only a Business Owner gives the owner role or changes an owner's membership, and owners keep the Owner/Admin portal. The team page offers only allowed changes.
+- **H1:** a `User` object reused across businesses kept the first business's loaded roles. Roles and permissions relations now reload when the business changes; they are also hidden from serialisation.
+- **H2:** the permission package's gate hook let an ability named like a permission skip the policy's business check. Turned off.
+- **H3:** deleting an account that belongs to a business failed with a database error. It's now refused with a clear message.
+
+### Changed — 2026-12-11 — Milestone 2.3
+
+- Sign-up asks for a business name and creates the business with the new user as Business Owner (owner decision, option A).
+- Fortify home is `/businesses`; `/dashboard` redirects there. The starter dashboard page was removed.
+- Passwords: minimum 12 characters everywhere; production adds mixed case, numbers, symbols and the breached-password check.
+- `BelongsToTenant` split: the write guards moved to `GuardsTenantWrites`, used on its own by `Role` (documented exception: no global scope, reads only through the Identity module, enforced by an architecture test).
+- Schema convention test: the two package delete-cascades (role and permission assignment rows) are named exceptions.
+
+### Merged — 2026-12-11 — Milestone 2.2: tenancy core
+
+- [PR #6](https://github.com/rajparth07/erp-saas/pull/6) merged into `main` as `e562df6` after CI passed (146 PHP tests, Vitest, build, lint, types, audits) and owner review. The feature branch was deleted.
+
 ### Added — 2026-12-11 — Milestone 2.2: tenancy core
 
 - Migrations: `tenants` [G][SD], `tenant_user` [T], `tenant_sequences` [T]. Blueprint macros `tenantOwned()`, `tenantForeignId()` (composite FK, RESTRICT), `timestampsMs()`, `softDeletesMs()`.

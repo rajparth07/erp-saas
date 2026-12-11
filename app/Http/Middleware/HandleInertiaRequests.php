@@ -2,6 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Tenancy\Enums\Portal;
+use App\Domain\Tenancy\Support\TenantContext;
+use App\Http\Support\Navigation;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,7 +45,32 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // The current business and portal navigation. Resolved when the page renders, after the
+            // tenant middleware has run; null outside the portals.
+            'portal' => fn () => $this->portal($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /**
+     * @return array{key: string, business: array{name: string, slug: string}, navigation: list<array{title: string, href: string, icon: string}>}|null
+     */
+    private function portal(Request $request): ?array
+    {
+        $portal = $request->attributes->get('portal');
+        $context = app(TenantContext::class);
+        $user = $request->user();
+
+        if (! $portal instanceof Portal || ! $context->has() || ! $user instanceof User) {
+            return null;
+        }
+
+        $tenant = $context->tenant();
+
+        return [
+            'key' => $portal->value,
+            'business' => ['name' => $tenant->name, 'slug' => $tenant->slug],
+            'navigation' => Navigation::for($portal, $tenant, $user),
         ];
     }
 }
