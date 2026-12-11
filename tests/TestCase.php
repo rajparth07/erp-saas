@@ -16,6 +16,18 @@ abstract class TestCase extends BaseTestCase
         $this->withoutVite();
     }
 
+    /**
+     * Test-only fixture tables for the tenancy tests (tests/Fixtures/Tenancy/migrations) are
+     * migrated with the application's own, in the test database only. Registered before the
+     * database traits run migrate:fresh.
+     */
+    protected function setUpTraits()
+    {
+        $this->app?->make('migrator')->path(base_path('tests/Fixtures/Tenancy/migrations'));
+
+        return parent::setUpTraits();
+    }
+
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
     {
         if (! Features::enabled($feature)) {

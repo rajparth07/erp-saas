@@ -3,7 +3,7 @@
 > Status: **Revision 2 approved by the owner on 2026-12-10.**
 > Related: [database-design.md](database-design.md) (tables, constraints, state machines) · [integration-design.md](integration-design.md) · [system-architecture.md](system-architecture.md)
 >
-> Portals referenced below (owner decision A1): the three tenant portals, **Owner/Admin** (`/app/{business}`), **Manufacturer** (`/portal/{business}`) and **Warehouse/Dispatch** (`/warehouse/{business}`), plus the separate internal **Platform Admin** interface (`/platform`). See system architecture §5.4.
+> Portals referenced below (owner decision A1): the three tenant portals, **Owner/Admin** (`/app/{tenant}`), **Manufacturer** (`/portal/{tenant}`) and **Warehouse/Dispatch** (`/warehouse/{tenant}`), plus the separate internal **Platform Admin** interface (`/platform`). See system architecture §5.4.
 >
 > Owner decisions A1–A6 (2026-12-10) are incorporated. Steps that depend on provider behaviour still awaiting verification are marked **pending** with their ID from [integration-design.md](integration-design.md) §11.
 
@@ -517,7 +517,7 @@ Shipped quantities are never changed, and only the affected quantity of each lin
 
 The stage shown for affected units is the batch item's stage matrix at detection and now. Units in a batch item are interchangeable, so the ERP shows how the batch item is spread across stages and the most advanced stage, not per-unit positions. An alert fires if an action-required impact has no decision within `impact_decision_alert_hours`.
 
-**Manufacturer portal visibility** (own assigned batches only): impact number, type (RTO / Return / Exchange), RTO or return reference number, ERP order number, reason category (e.g. "customer refused", "size issue"), affected quantity, the batch item's stage, the brand's decision and its status, and an **Acknowledge** button with a note field. Never shown: customer name, phone, email, address, pincode, Shopify customer data, prices, refund or payment details, or other manufacturers' batches. Manufacturers can't make or change decisions.
+**Manufacturer portal visibility** (own assigned batches only): impact number, type (RTO / Return / Exchange), RTO or return reference number, ERP order number, reason category (e.g. "customer refused", "size issue"), affected quantity, the batch item's stage, the business's decision and its status, and an **Acknowledge** button with a note field. Never shown: customer name, phone, email, address, pincode, Shopify customer data, prices, refund or payment details, or other manufacturers' batches. Manufacturers can't make or change decisions.
 
 **Receiving returned/RTO goods:** each RTO and each return has its own returned-stock lot per order line (§3.7), created as `expected` when the RTO starts or the return is approved. Units are received into **quarantine** (`rto_receipt` / `return_receipt`) against `rto_items` / `return_items`. Warehouse inspection per item decides restock / damaged / scrap. Only `restock` makes units sellable `on_hand`, and only sellable stock is used for future fulfilment: backorders, stock-first and make-to-stock demand, FIFO. Returned goods are **never** used automatically for make-to-order requirements; a planner may do it deliberately, which is audited.
 

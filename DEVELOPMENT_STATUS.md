@@ -1,38 +1,39 @@
 # Development Status
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Current implementation stage
 
-**Phase 2 – Project Foundation.** Milestone 2.1 (application skeleton) is complete and verified locally. **Architecture revision 2 was approved by the owner on 2026-12-10.** The first commit was pushed to the private GitHub repository [`rajparth07/erp-saas`](https://github.com/rajparth07/erp-saas) on 2026-12-11. Milestone 2.2 hasn't started.
+**Phase 2 – Project Foundation.** Milestone 2.1 (application skeleton) is complete and verified locally. **Architecture revision 2 was approved by the owner on 2026-12-10.** The first commit was pushed to the private GitHub repository [`rajparth07/erp-saas`](https://github.com/rajparth07/erp-saas) on 2026-12-11. **Milestone 2.2 (tenancy core) is implemented on branch `feature/2.2-tenancy-core`**, all local checks pass, and it is waiting for CI and the owner's review before merge.
 
 ## Completed
 
-| Item                             | Notes                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 1: Architecture & Planning | Revision 1 approved 2026-12-10. Revision 2 (architecture review: stage quantities, webhook idempotency, `requires_production`, backlog sheets, fulfilment strategies, refunds, COD/bank credits, schema validation, three portals) **approved 2026-12-10**. No open decisions ([docs/risks-and-decisions.md](docs/risks-and-decisions.md) §5).                                                                                  |
-| 2.0 Environment                  | Project at `D:\ERP` (moved from `C:\dev\erp` on 2026-12-10; copy verified file by file, all checks re-run from D:), Git repository on `main`, remote `origin` = private GitHub repository `rajparth07/erp-saas` (first commit `86c5680`, 203 files, pushed 2026-12-11 after a secrets scan). Docker stack built and running: PHP 8.4-FPM with Node 24, nginx, MySQL 8.4, Redis 7.4, Mailpit, plus the optional Vite dev server. |
-| 2.1 Application skeleton         | Laravel 13.46.0 from the official React starter kit (pinned commit `528c23b`): Inertia 3, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Fortify auth (registration, email verification, 2FA, passkeys, password confirmation), Wayfinder. Configured for MySQL (`erp`) and Redis (cache and queue); sessions in the database; mail sent to Mailpit.                                                                          |
-| Testing tooling                  | Pest 4 running on MySQL (`erp_testing`), Pest architecture tests, Larastan level 8, Pint, Vitest 5 + React Testing Library (via Vite+), Oxlint/Oxfmt, `tsc`.                                                                                                                                                                                                                                                                    |
+| Item                             | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 1: Architecture & Planning | Revision 1 approved 2026-12-10. Revision 2 (architecture review: stage quantities, webhook idempotency, `requires_production`, backlog sheets, fulfilment strategies, refunds, COD/bank credits, schema validation, three portals) **approved 2026-12-10**. No open decisions ([docs/risks-and-decisions.md](docs/risks-and-decisions.md) §5).                                                                                                                                                                                                            |
+| 2.0 Environment                  | Project at `D:\ERP` (moved from `C:\dev\erp` on 2026-12-10; copy verified file by file, all checks re-run from D:), Git repository on `main`, remote `origin` = private GitHub repository `rajparth07/erp-saas` (first commit `86c5680`, 203 files, pushed 2026-12-11 after a secrets scan). Docker stack built and running: PHP 8.4-FPM with Node 24, nginx, MySQL 8.4, Redis 7.4, Mailpit, plus the optional Vite dev server.                                                                                                                           |
+| 2.1 Application skeleton         | Laravel 13.46.0 from the official React starter kit (pinned commit `528c23b`): Inertia 3, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Fortify auth (registration, email verification, 2FA, passkeys, password confirmation), Wayfinder. Configured for MySQL (`erp`) and Redis (cache and queue); sessions in the database; mail sent to Mailpit.                                                                                                                                                                                                    |
+| 2.2 Tenancy core (in review)     | `tenants`, `tenant_user`, `tenant_sequences`; `TenantContext` (scoped, fail-closed, logged bypass); `BelongsToTenant` + global scope; `ResolveTenant` middleware (404 for unknown business or non-member, 403 for a suspended business, members only); composite-FK migration helpers (RESTRICT only); tenant-aware jobs; tenant cache/lock/path helper; `TenantRule`; `CreateTenant` and `NextSequenceNumber`; local seeder with two sample businesses. 99 new tests, including an architecture rule against raw database access outside reviewed files. |
+| Testing tooling                  | Pest 4 running on MySQL (`erp_testing`), Pest architecture tests, Larastan level 8, Pint, Vitest 5 + React Testing Library (via Vite+), Oxlint/Oxfmt, `tsc`.                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## Verification results (2026-12-10)
 
-| Check                                               | Result                                                                         |
-| --------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `docker compose config` / image build               | ✅                                                                             |
-| MySQL, Redis, Mailpit health checks                 | ✅ healthy                                                                     |
-| Migrations on MySQL                                 | ✅ 5 starter migrations ran (users, cache, jobs, passkeys, two-factor columns) |
-| HTTP: `/`, `/login`, `/register`, `/up`             | ✅ 200; `/dashboard` → 302 to `/login` for guests                              |
-| Browser render of `/login` (in-app browser)         | ✅ rendered, no console errors                                                 |
-| Vite dev server in Docker (HMR on `localhost:5173`) | ✅ serves assets; `public/hot` is removed on stop                              |
-| Production asset build (`npm run build`)            | ✅                                                                             |
-| Redis cache round-trip and `PING`                   | ✅                                                                             |
-| Pest (PHP)                                          | ✅ 42 passed (147 assertions), including 5 architecture tests                  |
-| Vitest (front end)                                  | ✅ 6 passed (2 files)                                                          |
-| Larastan level 8                                    | ✅ no errors (after fixing 10 nullable-user issues in starter kit controllers) |
-| Pint                                                | ✅                                                                             |
-| `vp check` (format + lint)                          | ✅                                                                             |
-| `tsc --noEmit`                                      | ✅                                                                             |
+| Check                                               | Result                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `docker compose config` / image build               | ✅                                                                                               |
+| MySQL, Redis, Mailpit health checks                 | ✅ healthy                                                                                       |
+| Migrations on MySQL                                 | ✅ 5 starter migrations ran (users, cache, jobs, passkeys, two-factor columns)                   |
+| HTTP: `/`, `/login`, `/register`, `/up`             | ✅ 200; `/dashboard` → 302 to `/login` for guests                                                |
+| Browser render of `/login` (in-app browser)         | ✅ rendered, no console errors                                                                   |
+| Vite dev server in Docker (HMR on `localhost:5173`) | ✅ serves assets; `public/hot` is removed on stop                                                |
+| Production asset build (`npm run build`)            | ✅                                                                                               |
+| Redis cache round-trip and `PING`                   | ✅                                                                                               |
+| Pest (PHP)                                          | ✅ 47 passed (157 assertions), including 5 architecture tests and 5 database-configuration tests |
+| Vitest (front end)                                  | ✅ 6 passed (2 files)                                                                            |
+| Larastan level 8                                    | ✅ no errors (after fixing 10 nullable-user issues in starter kit controllers)                   |
+| Pint                                                | ✅                                                                                               |
+| `vp check` (format + lint)                          | ✅                                                                                               |
+| `tsc --noEmit`                                      | ✅                                                                                               |
 
 ## Pending
 
@@ -40,8 +41,8 @@ _Last updated: 2026-12-10_
 - **Capacity:** pilot volumes are **provisional, configurable assumptions** ([docs/risks-and-decisions.md](docs/risks-and-decisions.md) §6), to be replaced by measured data after the historical import (3.2) and the first month of live use. Scaling path in §7.
 - **Operational prerequisites (per integration milestone, not blocking other work):** Shopify Partner account + dev store (3.2); Blue Dart documentation and credentials (4.2); Razorpay test keys and dev-store test transactions (4.4); sample COD remittance files and masked bank statements (4.5); platform Razorpay Subscriptions account (5.2). See [docs/roadmap.md](docs/roadmap.md).
 - **Provider verification (before the related milestones):** V-S2, V-S5, V-R5, V-R6, V-B1 to V-B4 ([docs/integration-design.md](docs/integration-design.md) §11).
-- **2.0:** private GitHub repository and first commit ✅ (2026-12-11). CI pipeline written and verified in a clean container (`.github/workflows/ci.yml`); it runs on GitHub once pushed.
-- **2.2:** tenancy core (tenants, memberships, `TenantContext`, fail-closed scope, composite foreign keys, tenant isolation test harness).
+- **2.0:** private GitHub repository and first commit ✅ (2026-12-11). CI pipeline ✅ (`.github/workflows/ci.yml`, merged in PR #1; green on `main`). Dependabot active.
+- **2.2:** tenancy core implemented, in review (PR from `feature/2.2-tenancy-core`). Merge after CI passes and owner review.
 - **2.3–2.6:** identity and RBAC (spatie/permission teams, platform-admin guard), audit/status infrastructure, app shell and design system (ERP navigation and branding), integration framework (including Horizon).
 - **Phases 3–6:** all business modules, as listed in [docs/roadmap.md](docs/roadmap.md).
 

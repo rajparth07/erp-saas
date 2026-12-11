@@ -5,8 +5,8 @@
 | Architecture rules
 |--------------------------------------------------------------------------
 |
-| Guard rails enforced on every test run. Module-boundary rules for
-| app/Domain are added when the first domain module lands (milestone 2.2).
+| Guard rails enforced on every test run. Tenancy and app/Domain rules are
+| in TenancyArchitectureTest.php.
 |
 */
 
