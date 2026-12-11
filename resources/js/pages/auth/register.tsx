@@ -59,6 +59,22 @@ export default function Register({ passwordRules }: Props) {
                             </div>
 
                             <div className="grid gap-2">
+                                <Label htmlFor="business_name">
+                                    Business name
+                                </Label>
+                                <Input
+                                    id="business_name"
+                                    type="text"
+                                    required
+                                    tabIndex={2}
+                                    autoComplete="organization"
+                                    name="business_name"
+                                    placeholder="Your brand or company"
+                                />
+                                <InputError message={errors.business_name} />
+                            </div>
+
+                            <div className="grid gap-2">
                                 <Label htmlFor="password">Password</Label>
                                 <PasswordInput
                                     id="password"
@@ -116,5 +132,6 @@ export default function Register({ passwordRules }: Props) {
 
 Register.layout = {
     title: 'Create an account',
-    description: 'Enter your details below to create your account',
+    description:
+        'Create your account and your business. You can invite your team afterwards.',
 };

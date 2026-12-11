@@ -6,6 +6,7 @@ use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Enums\Portal;
 use App\Domain\Tenancy\Enums\SequenceKey;
 use App\Domain\Tenancy\Enums\TenantStatus;
+use App\Domain\Tenancy\Events\TenantCreated;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Models\TenantMembership;
 use App\Domain\Tenancy\Models\TenantSequence;
@@ -18,7 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Creates a business with its owner's membership and its document number sequences, in one
- * transaction. Owner role assignment is added with roles and permissions in milestone 2.3.
+ * transaction. TenantCreated is dispatched inside the transaction, so per-business defaults of
+ * other modules (default roles and the owner's role) are created atomically with the business.
  */
 final class CreateTenant
 {
@@ -65,6 +67,8 @@ final class CreateTenant
                     ]);
                 }
             });
+
+            event(new TenantCreated($tenant, $owner));
 
             return $tenant;
         });

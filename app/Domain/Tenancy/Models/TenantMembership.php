@@ -6,6 +6,7 @@ use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Enums\Portal;
 use App\Domain\Tenancy\Support\BelongsToTenant;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Database\Factories\TenantMembershipFactory;
 use Illuminate\Database\Eloquent\Attributes\DateFormat;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,7 +16,6 @@ use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -26,9 +26,9 @@ use Illuminate\Support\Collection;
  * @property int $user_id
  * @property MembershipStatus $status
  * @property Collection<int, Portal> $portal_access
- * @property Carbon|null $joined_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonInterface|null $joined_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
  */
 #[Table('tenant_user')]
 #[DateFormat('Y-m-d H:i:s.v')]

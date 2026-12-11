@@ -6,6 +6,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * /dashboard is kept as a redirect to the businesses landing page (milestone 2.3).
+ */
 class DashboardTest extends TestCase
 {
     use RefreshDatabase;
@@ -16,12 +19,12 @@ class DashboardTest extends TestCase
         $response->assertRedirect(route('login'));
     }
 
-    public function test_authenticated_users_can_visit_the_dashboard()
+    public function test_authenticated_users_are_sent_to_their_businesses()
     {
         $user = User::factory()->create();
         $this->actingAs($user);
 
-        $response = $this->get(route('dashboard'));
-        $response->assertOk();
+        $this->get(route('dashboard'))->assertRedirect('/businesses');
+        $this->get(route('businesses.index'))->assertOk();
     }
 }

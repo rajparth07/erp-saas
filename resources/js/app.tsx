@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
+import PlatformLayout from '@/layouts/platform-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -15,7 +16,12 @@ void createInertiaApp({
             case name === 'welcome':
                 return null;
             case name.startsWith('auth/'):
+            case name.startsWith('invitations/'):
+            case name === 'platform/login':
+            case name === 'platform/two-factor':
                 return AuthLayout;
+            case name.startsWith('platform/'):
+                return PlatformLayout;
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];
             default:

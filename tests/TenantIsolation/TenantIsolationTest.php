@@ -1,6 +1,8 @@
 <?php
 
+use App\Domain\Identity\Enums\SystemRole;
 use App\Domain\Tenancy\Models\Tenant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\Fixtures\Tenancy\Models\Widget;
@@ -10,9 +12,9 @@ use Tests\TenantIsolation\TenantRoutes;
 uses(RefreshDatabase::class);
 
 /*
-| The reusable isolation harness. Modules register their tenant routes in TenantRoutes (from
-| milestone 2.3 on); this file runs the same checks against every registered route. Until then it
-| runs against a fixture route, which proves the harness itself works.
+| The reusable isolation harness. Every tenant route of the application is registered in
+| registry.php; this file runs the same checks against each one. A fixture route also runs
+| through it, which proves the harness itself catches a cross-tenant record.
 */
 
 beforeAll(fn () => TenantRoutes::load());
@@ -28,41 +30,62 @@ beforeEach(function (): void {
 
     [$this->a, $this->ownerA] = Tenancy::tenantWithOwner('alpha');
     [$this->b] = Tenancy::tenantWithOwner('bravo');
+
+    // Team and settings changes need a recent password confirmation; give it to every request.
+    $this->withSession(['auth.password_confirmed_at' => time()]);
 });
 
 afterEach(fn () => TenantRoutes::forget('/app/{tenant}/fixture-widgets/{record}'));
 
-it('serves a business its own records on every registered route', function (): void {
+/**
+ * The member of business A who uses this route.
+ */
+function actorFor(SystemRole $role): User
+{
+    $test = test();
+
+    return $role === SystemRole::BusinessOwner ? $test->ownerA : Tenancy::memberWithRole($test->a, $role);
+}
+
+it('lets a member of the business use every registered route', function (): void {
     foreach (TenantRoutes::all() as $route) {
-        $own = Tenancy::as($this->a, $route['make']);
-        $uri = str_replace(['{tenant}', '{record}'], ['alpha', (string) $own->getKey()], $route['uri']);
+        $actor = actorFor($route['as']);
+        $record = $route['make'] ? Tenancy::as($this->a, $route['make']) : null;
+        $uri = str_replace(['{tenant}', '{record}'], ['alpha', (string) $record?->getKey()], $route['uri']);
 
         foreach ($route['methods'] as $method) {
-            $status = $this->actingAs($this->ownerA)->json($method, $uri)->status();
+            $status = $this->actingAs($actor)->json($method, $uri)->status();
 
-            expect($status)->toBeLessThan(400, "{$method} {$route['uri']} rejected the business's own record ({$status})");
+            // Validation errors (422) and redirects are fine; only refusals and crashes are not.
+            expect($status)->not->toBeIn([403, 404, 405, 500], "{$method} {$route['uri']} as {$route['as']->value} returned {$status}");
         }
     }
 });
 
 it('returns 404 for another business\'s record on every registered route and method', function (): void {
     foreach (TenantRoutes::all() as $route) {
+        if ($route['make'] === null) {
+            continue;
+        }
+
+        $actor = actorFor($route['as']);
         $foreign = Tenancy::as($this->b, $route['make']);
         $uri = str_replace(['{tenant}', '{record}'], ['alpha', (string) $foreign->getKey()], $route['uri']);
 
         foreach ($route['methods'] as $method) {
-            $this->actingAs($this->ownerA)->json($method, $uri)->assertNotFound();
+            $this->actingAs($actor)->json($method, $uri)->assertNotFound();
         }
     }
 });
 
 it('returns 404 when a member uses another business\'s slug', function (): void {
     foreach (TenantRoutes::all() as $route) {
-        $foreign = Tenancy::as($this->b, $route['make']);
-        $uri = str_replace(['{tenant}', '{record}'], ['bravo', (string) $foreign->getKey()], $route['uri']);
+        $actor = actorFor($route['as']);
+        $foreign = $route['make'] ? Tenancy::as($this->b, $route['make']) : null;
+        $uri = str_replace(['{tenant}', '{record}'], ['bravo', (string) $foreign?->getKey()], $route['uri']);
 
         foreach ($route['methods'] as $method) {
-            $this->actingAs($this->ownerA)->json($method, $uri)->assertNotFound();
+            $this->actingAs($actor)->json($method, $uri)->assertNotFound();
         }
     }
 });

@@ -3,6 +3,7 @@
 namespace App\Domain\Tenancy\Models;
 
 use App\Domain\Tenancy\Enums\TenantStatus;
+use Carbon\CarbonInterface;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Attributes\DateFormat;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,7 +14,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * A business using the SaaS: tenants [G][SD]. Global table, so it is not tenant-filtered.
@@ -29,11 +29,11 @@ use Illuminate\Support\Carbon;
  * @property string $timezone
  * @property TenantStatus $status
  * @property array<string, mixed> $settings
- * @property Carbon|null $onboarded_at
- * @property Carbon|null $suspended_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonInterface|null $onboarded_at
+ * @property CarbonInterface|null $suspended_at
+ * @property CarbonInterface|null $created_at
+ * @property CarbonInterface|null $updated_at
+ * @property CarbonInterface|null $deleted_at
  */
 #[Table('tenants')]
 #[DateFormat('Y-m-d H:i:s.v')]

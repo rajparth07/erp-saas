@@ -1,7 +1,10 @@
 <?php
 
+use App\Domain\Identity\Models\Role;
+use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Support\BelongsToTenant;
+use App\Domain\Tenancy\Support\GuardsTenantWrites;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\Finder\Finder;
 
@@ -10,7 +13,15 @@ use Symfony\Component\Finder\Finder;
 | explicitly; everything else in a Domain Models folder must use BelongsToTenant.
 */
 
-const GLOBAL_DOMAIN_MODELS = [Tenant::class];
+const GLOBAL_DOMAIN_MODELS = [Tenant::class, PlatformAdmin::class];
+
+/**
+ * Business-owned models whose reads are tenant-filtered by other means, with the reason. They must
+ * still use GuardsTenantWrites. Owner approval, milestone 2.3 (2026-12-11).
+ */
+const TENANT_MODELS_WITHOUT_SCOPE = [
+    Role::class => 'The permission package filters roles by tenant_id (team key) and caches every business\'s roles together; a global scope would corrupt that cache. Queried only through App\\Domain\\Identity\\Support\\Roles.',
+];
 
 /**
  * @return list<class-string<Model>>
@@ -37,11 +48,28 @@ it('requires BelongsToTenant on every business-owned domain model', function ():
 
     $missing = collect($models)
         ->reject(fn (string $model) => in_array($model, GLOBAL_DOMAIN_MODELS, true))
+        ->reject(fn (string $model) => array_key_exists($model, TENANT_MODELS_WITHOUT_SCOPE))
         ->reject(fn (string $model) => in_array(BelongsToTenant::class, class_uses_recursive($model), true))
         ->values()
         ->all();
 
     expect($missing)->toBe([]);
+});
+
+it('still guards writes on tenant models that are filtered by other means', function (): void {
+    foreach (array_keys(TENANT_MODELS_WITHOUT_SCOPE) as $model) {
+        expect(in_array(GuardsTenantWrites::class, class_uses_recursive($model), true))->toBeTrue("{$model} must use GuardsTenantWrites");
+    }
+});
+
+it('queries roles only through the Identity module', function (): void {
+    $offenders = collect(Finder::create()->files()->name('*.php')->in([app_path(), base_path('routes')])->notPath('Domain/Identity'))
+        ->filter(fn ($file) => preg_match('/\bRole::(query|where|find|all|create|findByName|findOrCreate|findById)\b|->(assignRole|syncRoles|removeRole|givePermissionTo|syncPermissions|revokePermissionTo)\s*\(/', $file->getContents()) === 1)
+        ->map(fn ($file) => $file->getRelativePathname())
+        ->values()
+        ->all();
+
+    expect($offenders)->toBe([]);
 });
 
 it('keeps global domain models free of tenant_id', function (): void {

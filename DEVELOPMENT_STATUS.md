@@ -4,7 +4,7 @@ _Last updated: 2026-12-11_
 
 ## Current implementation stage
 
-**Phase 2 – Project Foundation.** Milestones 2.1 (application skeleton) and 2.2 (tenancy core) are complete. **Architecture revision 2 was approved by the owner on 2026-12-10.** The first commit was pushed to the private GitHub repository [`rajparth07/erp-saas`](https://github.com/rajparth07/erp-saas) on 2026-12-11. **Milestone 2.2 was merged into `main` on 2026-12-11** ([PR #6](https://github.com/rajparth07/erp-saas/pull/6), merge commit `e562df6`; CI green on the PR and on `main`). Milestone 2.3 is awaiting the owner's approval of its scope.
+**Phase 2 – Project Foundation.** Milestones 2.1 (application skeleton) and 2.2 (tenancy core) are complete. **Architecture revision 2 was approved by the owner on 2026-12-10.** The first commit was pushed to the private GitHub repository [`rajparth07/erp-saas`](https://github.com/rajparth07/erp-saas) on 2026-12-11. **Milestone 2.2 was merged into `main` on 2026-12-11** ([PR #6](https://github.com/rajparth07/erp-saas/pull/6), merge commit `e562df6`; CI green on the PR and on `main`). Milestone 2.3 (identity, RBAC and portals) was approved on 2026-12-11 and is implemented on branch `feature/2.3-identity-rbac-portals`, in review.
 
 ## Completed
 
@@ -14,6 +14,7 @@ _Last updated: 2026-12-11_
 | 2.0 Environment                  | Project at `D:\ERP` (moved from `C:\dev\erp` on 2026-12-10; copy verified file by file, all checks re-run from D:), Git repository on `main`, remote `origin` = private GitHub repository `rajparth07/erp-saas` (first commit `86c5680`, 203 files, pushed 2026-12-11 after a secrets scan). Docker stack built and running: PHP 8.4-FPM with Node 24, nginx, MySQL 8.4, Redis 7.4, Mailpit, plus the optional Vite dev server.                                                                                                                           |
 | 2.1 Application skeleton         | Laravel 13.46.0 from the official React starter kit (pinned commit `528c23b`): Inertia 3, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Fortify auth (registration, email verification, 2FA, passkeys, password confirmation), Wayfinder. Configured for MySQL (`erp`) and Redis (cache and queue); sessions in the database; mail sent to Mailpit.                                                                                                                                                                                                    |
 | 2.2 Tenancy core ✅              | `tenants`, `tenant_user`, `tenant_sequences`; `TenantContext` (scoped, fail-closed, logged bypass); `BelongsToTenant` + global scope; `ResolveTenant` middleware (404 for unknown business or non-member, 403 for a suspended business, members only); composite-FK migration helpers (RESTRICT only); tenant-aware jobs; tenant cache/lock/path helper; `TenantRule`; `CreateTenant` and `NextSequenceNumber`; local seeder with two sample businesses. 99 new tests, including an architecture rule against raw database access outside reviewed files. |
+| 2.3 Identity, RBAC & portals 🔄  | In review. spatie/laravel-permission (teams = `tenant_id`), 60-permission catalogue with staff-only flags, 10 default roles per business, policies base, `EnsurePortalAccess` and three portal shells with server-built navigation, platform admin (own table, guard, cookie, mandatory 2FA, console-only creation), invitations, team management, per-business 2FA requirement, sign-up creates the business, `/businesses` landing. 227 PHP tests. See system architecture §6.4.                                                                        |
 | Testing tooling                  | Pest 4 running on MySQL (`erp_testing`), Pest architecture tests, Larastan level 8, Pint, Vitest 5 + React Testing Library (via Vite+), Oxlint/Oxfmt, `tsc`.                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## Verification results (2026-12-10)
@@ -43,8 +44,8 @@ _Last updated: 2026-12-11_
 - **Provider verification (before the related milestones):** V-S2, V-S5, V-R5, V-R6, V-B1 to V-B4 ([docs/integration-design.md](docs/integration-design.md) §11).
 - **2.0:** private GitHub repository and first commit ✅ (2026-12-11). CI pipeline ✅ (`.github/workflows/ci.yml`, merged in PR #1; green on `main`). Dependabot active.
 - **2.2:** ✅ merged 2026-12-11 (PR #6, merge commit `e562df6`). 146 PHP tests pass in CI.
-- **2.3:** scope proposed, awaiting owner approval.
-- **2.3–2.6:** identity and RBAC (spatie/permission teams, platform-admin guard), audit/status infrastructure, app shell and design system (ERP navigation and branding), integration framework (including Horizon).
+- **2.3:** approved 2026-12-11; implemented, PR open, awaiting review. Deferred by decision: warehouse scoping (`user_warehouse_access`, `EnsureWarehouseScope`) to 3.8, `EnsureSubscriptionActive` to 5.2, role editor and custom roles later.
+- **2.4–2.6:** audit/status infrastructure, app shell and design system (ERP navigation and branding), integration framework (including Horizon).
 - **Phases 3–6:** all business modules, as listed in [docs/roadmap.md](docs/roadmap.md).
 
 ## Outstanding integrations
@@ -60,7 +61,7 @@ No integration is implemented or verified. "Checked against documentation" means
 
 ## Known issues
 
-- The starter kit's default UI (Laravel logo, sample dashboard, "Laravel" branding in places) is still in place. It will be replaced by the ERP app shell in milestone 2.5.
+- The starter kit's default UI (Laravel logo, "Laravel" branding in places) is still in place; the sample dashboard was replaced by the portal homes in 2.3. It will be replaced by the ERP app shell in milestone 2.5.
 - Wayfinder's generated TypeScript (`resources/js/{actions,routes,wayfinder}`) is git-ignored. It must be generated (by `npm run build`, the dev server, or `php artisan wayfinder:generate`) before `npm run types:check` on a fresh clone. CI will need this step.
 - Fixed 2026-12-11: MySQL had been ignoring `docker/mysql/my.cnf` since 2.1 (Windows bind mounts are world-writable, and MySQL skips such files), so the local server ran at REPEATABLE READ. Settings are now `mysqld` flags in `docker-compose.yml` and per-session in `config/database.php`. The five starter tables in the local `erp` database were created with `utf8mb4_unicode_ci`; new tables use `utf8mb4_0900_ai_ci`. The test database is rebuilt on every run, so it is unaffected.
 - `horizon` and `scheduler` services (profile `workers`) aren't usable until Laravel Horizon is installed in milestone 2.6.

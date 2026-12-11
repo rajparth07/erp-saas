@@ -9,7 +9,21 @@ uses(RefreshDatabase::class);
 | Guards every migration, present and future (database design §1.1–§1.2): each table with a
 | tenant_id column is tenant-owned, references tenants with RESTRICT, carries UNIQUE(tenant_id, id),
 | and no foreign key anywhere in the schema uses SET NULL.
+|
+| Documented exceptions (owner approval, milestone 2.3, 2026-12-11), and nothing else:
+| the permission package's link tables have no id column (their primary key starts with
+| tenant_id instead), and keep the package's own cascade from a deleted role or permission to its
+| link rows ("framework-owned pivots", database design §3.1).
 */
+
+/** Tenant-owned link tables without an id column: their primary key must start with tenant_id. */
+const PIVOTS_WITHOUT_ID = ['model_has_permissions', 'model_has_roles'];
+
+/** Foreign keys on tenant-owned tables that may CASCADE on delete. */
+const FRAMEWORK_CASCADES = [
+    'fk_model_has_roles_role_id',
+    'model_has_permissions_permission_id_foreign',
+];
 
 /**
  * @return list<string>
@@ -27,7 +41,7 @@ it('finds the tenant-owned tables', function (): void {
 });
 
 it('gives every tenant-owned table UNIQUE(tenant_id, id) for composite foreign keys', function (): void {
-    foreach (tenantOwnedTables() as $table) {
+    foreach (array_diff(tenantOwnedTables(), PIVOTS_WITHOUT_ID) as $table) {
         $unique = collect(DB::select(
             'SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols
              FROM information_schema.STATISTICS
@@ -37,6 +51,18 @@ it('gives every tenant-owned table UNIQUE(tenant_id, id) for composite foreign k
         ))->pluck('cols');
 
         expect($unique->contains('tenant_id,id'))->toBeTrue("{$table} lacks UNIQUE(tenant_id, id)");
+    }
+});
+
+it('gives link tables without an id a primary key that starts with tenant_id', function (): void {
+    foreach (PIVOTS_WITHOUT_ID as $table) {
+        $first = DB::scalar(
+            "SELECT COLUMN_NAME FROM information_schema.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = 'PRIMARY' AND SEQ_IN_INDEX = 1",
+            [$table],
+        );
+
+        expect($first)->toBe('tenant_id', "{$table} primary key must start with tenant_id");
     }
 });
 
@@ -75,7 +101,8 @@ it('never uses SET NULL, and cascades only where no tenant data is involved', fu
     expect($rules->filter(fn ($r) => $r->del === 'SET NULL' || $r->upd === 'SET NULL')->pluck('c')->all())->toBe([]);
 
     $tenantTables = tenantOwnedTables();
-    $cascading = $rules->filter(fn ($r) => in_array($r->t, $tenantTables, true) && ($r->del === 'CASCADE' || $r->upd === 'CASCADE'));
+    $cascading = $rules->filter(fn ($r) => in_array($r->t, $tenantTables, true)
+        && ($r->upd === 'CASCADE' || ($r->del === 'CASCADE' && ! in_array($r->c, FRAMEWORK_CASCADES, true))));
 
     expect($cascading->pluck('c')->all())->toBe([]);
 });

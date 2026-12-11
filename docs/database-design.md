@@ -539,6 +539,8 @@ tenants [G][SD]
 users [G]
   name, email UQ, password (argon2id), email_verified_at, two_factor_secret (encrypted),
   two_factor_recovery_codes (encrypted), two_factor_confirmed_at, status, last_login_at, locale
+  -- status VARCHAR(16) DEFAULT 'active' (IX): active|disabled; a disabled account is signed out on its next request.
+  -- last_login_at DATETIME(3) NULL (set on web sign-in); locale VARCHAR(10) DEFAULT 'en'. Added in milestone 2.3.
   -- plus starter-kit `passkeys` table (user_id FK, credential data)
 
 tenant_user [T]
@@ -550,19 +552,43 @@ tenant_user [T]
   UQ(tenant_id, user_id), IX(tenant_id, status)
   -- only `active` memberships can open a business; `invited` and `suspended` get 404
 
-user_warehouse_access [T]          -- Warehouse/Dispatch portal scoping
+user_warehouse_access [T]          -- Warehouse/Dispatch portal scoping; added in milestone 3.8 with warehouses
   tenant_user_id → tenant_user, warehouse_id → warehouses, UQ(tenant_id, tenant_user_id, warehouse_id)
 
 invitations [T]
   email, role_name, portal_access JSON, manufacturer_id → manufacturers NULL, token_hash CHAR(64) UQ, invited_by → users,
-  expires_at, accepted_at NULL
+  expires_at, accepted_at NULL, accepted_by → users NULL, revoked_at NULL, IX(tenant_id, email)
+  -- token_hash is the SHA-256 of the emailed token; the token itself is never stored. Links are also
+  -- signed (temporarySignedRoute) and expire after 7 days. A new invitation revokes older pending ones
+  -- for the same email. manufacturer_id is added in milestone 3.6 with manufacturers.
 
-roles / permissions / model_has_roles / model_has_permissions / role_has_permissions
-  -- spatie/laravel-permission, teams mode, team_foreign_key = tenant_id. Permissions are a global,
-  -- code-defined catalogue; roles are per tenant. Pivots use CASCADE (framework-owned).
+permissions [G]
+  name VARCHAR(100), guard_name VARCHAR(32), UQ(name, guard_name)
+  -- the code-defined catalogue (Identity\Support\PermissionCatalogue), synced by the seeding action
+
+roles [T]
+  name VARCHAR(100), guard_name VARCHAR(32), UQ(tenant_id, name, guard_name), UQ(tenant_id, id)
+  -- tenant_id is required (no global roles); 10 default roles are seeded for every business
+
+model_has_roles [T]                 -- no id column
+  role_id, model_type, model_id; PK(tenant_id, role_id, model_id, model_type)
+  FK tenant_id → tenants RESTRICT; FK (tenant_id, role_id) → roles(tenant_id, id) ON DELETE CASCADE
+
+model_has_permissions [T]           -- no id column; unused by the default roles (permissions go through roles)
+  permission_id, model_type, model_id; PK(tenant_id, permission_id, model_id, model_type)
+  FK tenant_id → tenants RESTRICT; FK permission_id → permissions ON DELETE CASCADE
+
+role_has_permissions               -- no tenant_id: reached only through roles, which carry it
+  permission_id → permissions CASCADE, role_id → roles CASCADE, PK(permission_id, role_id)
+
+  -- spatie/laravel-permission 8, teams mode, team_foreign_key = tenant_id, team resolved from TenantContext.
+  -- Documented exceptions to the RESTRICT rule (named in SchemaConventionsTest): deleting a role or a
+  -- permission removes its assignment rows, as the package expects. Business rows are never cascaded.
 
 platform_admins [G]
-  name, email UQ, password, two_factor_* (mandatory), status, last_login_at
+  name, email UQ, password, two_factor_secret TEXT (encrypted), two_factor_recovery_codes TEXT (encrypted),
+  two_factor_confirmed_at, status VARCHAR(16) DEFAULT 'active', last_login_at, remember_token, created_at/updated_at (ms)
+  -- created only with `php artisan platform:create-admin`; 2FA is set up at creation, so it is always present
 
 tenant_sequences [T]
   sequence_key VARCHAR(32), prefix VARCHAR(16), next_value BIGINT UNSIGNED, padding TINYINT UNSIGNED
