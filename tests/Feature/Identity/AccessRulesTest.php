@@ -44,15 +44,28 @@ it('never invites a manufacturer member with a staff-only role', function (): vo
         ->toThrow(ValidationException::class, 'staff-only'));
 });
 
-it('allows the manufacturer role on the manufacturer portal', function (): void {
+it('keeps a manufacturer membership on the manufacturer portal', function (): void {
+    $maker = Tenancy::memberWithRole($this->a, SystemRole::Manufacturer);
+
+    Tenancy::as($this->a, function () use ($maker): void {
+        // Unchanged kind: fine.
+        app(UpdateMemberAccess::class)->handle(membershipOf($maker), SystemRole::Manufacturer->value, [Portal::Manufacturer], $this->owner);
+
+        // Manufacturer to staff (review finding M2): refused, with any staff role.
+        expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($maker), SystemRole::FinanceManager->value, [Portal::App], $this->owner))
+            ->toThrow(ValidationException::class, 'manufacturer member can only use the manufacturer portal');
+        expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($maker), SystemRole::WarehouseStaff->value, [Portal::Warehouse], $this->owner))
+            ->toThrow(ValidationException::class, 'manufacturer member can only use the manufacturer portal');
+
+        expect(MemberRoles::of(membershipOf($maker))?->name)->toBe('manufacturer');
+    });
+});
+
+it('keeps a staff membership off the manufacturer portal', function (): void {
     $user = Tenancy::memberWithRole($this->a, SystemRole::CustomerSupport);
 
-    Tenancy::as($this->a, function () use ($user): void {
-        app(UpdateMemberAccess::class)->handle(membershipOf($user), SystemRole::Manufacturer->value, [Portal::Manufacturer], $this->owner);
-
-        expect(MemberRoles::of(membershipOf($user))?->name)->toBe('manufacturer')
-            ->and(membershipOf($user)->portal_access->all())->toBe([Portal::Manufacturer]);
-    });
+    Tenancy::as($this->a, fn () => expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), SystemRole::Manufacturer->value, [Portal::Manufacturer], $this->owner))
+        ->toThrow(ValidationException::class, 'moved to the manufacturer portal'));
 });
 
 it('keeps the manufacturer portal exclusive', function (): void {

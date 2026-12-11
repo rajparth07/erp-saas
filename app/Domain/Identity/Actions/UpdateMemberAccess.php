@@ -32,6 +32,7 @@ final class UpdateMemberAccess
         AccessRules::assertActorMayGrant($actor, $role);
         AccessRules::assertPortals($portals);
         AccessRules::assertOwnerKeepsAppPortal($role, $portals);
+        AccessRules::assertMembershipKindUnchanged($membership, $portals);
         AccessRules::assertRoleFitsPortals($role, $portals);
 
         if ($roleName !== SystemRole::BusinessOwner->value) {

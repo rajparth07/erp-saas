@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Merged — 2026-12-11 — Milestone 2.3: identity, RBAC and portals
+
+- [PR #7](https://github.com/rajparth07/erp-saas/pull/7) merged into `main` as `c8f21d9` after CI passed and an independent pre-merge review (critical finding C1 and high findings H1–H3 fixed in the PR).
+
 ### Added — 2026-12-11 — Milestone 2.3: identity, RBAC and portals
 
 - spatie/laravel-permission 8.6 in teams mode (`team_foreign_key = tenant_id`), with the business taken from `TenantContext` (`TenantTeamResolver`). Own migration: `roles` is tenant-owned with `UNIQUE(tenant_id, id)`; pivots carry `tenant_id` (RESTRICT) and composite keys.
@@ -12,6 +16,15 @@ All notable changes to this project are documented here. Format based on [Keep a
 - `app/Domain/Platform`: `platform_admins` table, `platform` guard, `/platform` with its own session cookie, password + TOTP/recovery-code sign-in, `platform:create-admin` command.
 - Account: `users.status`, `last_login_at`, `locale`; disabled accounts are signed out; per-business 2FA requirement; `/businesses` landing and chooser; invitation acceptance and sign-up from an invitation link.
 - Tests: roles and permissions per business, access rules, portal separation, platform sign-in and session separation, invitations, team management, sign-up, landing, account security, portal architecture; all new tenant routes in the isolation harness, which now runs each route as the role that uses it.
+
+### Fixed — 2026-12-11 — Milestone 2.3 review follow-ups (M1–M6)
+
+- **M1:** a disabled platform admin kept their session. The platform middleware group now signs them out on the next request (`EnsurePlatformAdminActive`). New `PlatformAdmin` objects default to `active` before reloading.
+- **M2:** an owner or admin could move a manufacturer member onto staff portals and roles. Manufacturer and staff memberships can no longer be converted into each other.
+- **M3:** queue workers kept the permission package's in-memory permission list for their whole life. It is now dropped before every job.
+- **M4:** an unverified account could accept an invitation. The accept route now requires a verified email.
+- **M5:** disabled users could complete password sign-in (and got `last_login_at`) before being signed out. Password sign-in now refuses them, without revealing the status to a wrong password.
+- **M6:** removed the production password composition rules (mixed case, numbers, symbols), which went beyond the approved scope; 12 characters plus the breached-password check remain.
 
 ### Fixed — 2026-12-11 — Milestone 2.3 review (before merge)
 
@@ -24,7 +37,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 - Sign-up asks for a business name and creates the business with the new user as Business Owner (owner decision, option A).
 - Fortify home is `/businesses`; `/dashboard` redirects there. The starter dashboard page was removed.
-- Passwords: minimum 12 characters everywhere; production adds mixed case, numbers, symbols and the breached-password check.
+- Passwords: minimum 12 characters everywhere; production adds the breached-password check.
 - `BelongsToTenant` split: the write guards moved to `GuardsTenantWrites`, used on its own by `Role` (documented exception: no global scope, reads only through the Identity module, enforced by an architecture test).
 - Schema convention test: the two package delete-cascades (role and permission assignment rows) are named exceptions.
 

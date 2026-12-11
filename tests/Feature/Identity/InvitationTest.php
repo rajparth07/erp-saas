@@ -158,3 +158,13 @@ it('re-checks staff-only rules when the invitation is accepted', function (): vo
 
     $this->actingAs($user)->post("/invitations/{$token}/accept")->assertSessionHasErrors('role');
 });
+
+it('asks an unverified account to verify its email before accepting', function (): void {
+    $user = User::factory()->unverified()->create(['email' => 'new@example.test']);
+    $token = tokenOf(invite('new@example.test'));
+
+    $this->actingAs($user)->post("/invitations/{$token}/accept")->assertRedirect(route('verification.notice'));
+
+    expect(Tenancy::as($this->a, fn () => TenantMembership::query()->where('user_id', $user->id)->exists()))->toBeFalse()
+        ->and(Tenancy::as($this->a, fn () => Invitation::query()->sole()->accepted_at))->toBeNull();
+});

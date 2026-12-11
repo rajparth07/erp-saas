@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAccountActive;
+use App\Http\Middleware\EnsurePlatformAdminActive;
 use App\Http\Middleware\EnsurePortalAccess;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -65,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
             StartSession::class,
             ShareErrorsFromSession::class,
             ValidateCsrfToken::class,
+            EnsurePlatformAdminActive::class,
             SubstituteBindings::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
