@@ -11,7 +11,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - `ResolveTenant` middleware (alias `tenant`), running before route model binding.
 - `User::memberships()`.
 - `LocalTenantSeeder`: two sample businesses, local and testing environments only.
-- Tests: context, scope, composite-FK rejection (test-only fixture tables), schema conventions for every tenant-owned table, middleware statuses, route binding, jobs (including a real queue worker and failed jobs), cache/locks/paths, validation, onboarding, sequences, multi-process sequence concurrency, reusable tenant isolation harness with route coverage check, architecture rules.
+- Tests: context, scope, composite-FK rejection (test-only fixture tables), schema conventions for every tenant-owned table, middleware statuses, route binding, jobs (including a real queue worker and failed jobs), cache/locks/paths, validation, onboarding, sequences, multi-process sequence concurrency, reusable tenant isolation harness with route coverage check, architecture rules (including no raw database access in `app/` or `routes/` outside a reviewed allowlist).
 
 ### Fixed — 2026-12-11
 

@@ -97,6 +97,6 @@ The seeder creates `test@example.com` plus one owner per sample business (`owner
 
 ### Multi-tenancy in code
 
-Every business-owned table uses `$table->tenantOwned()` and references other business-owned tables with `$table->tenantForeignId(...)` (composite foreign key, RESTRICT). Its model uses `BelongsToTenant`. Tenant routes use `['auth', 'tenant']` and must be added to `tests/TenantIsolation/registry.php`, or CI fails. Queued jobs that touch business data implement `TenantAware` with `InteractsWithTenant`. Use `TenantCache` and `TenantRule` instead of the plain cache and `exists`/`unique` rules. See system architecture §5.2.1.
+Every business-owned table uses `$table->tenantOwned()` and references other business-owned tables with `$table->tenantForeignId(...)` (composite foreign key, RESTRICT). Its model uses `BelongsToTenant`. Tenant routes use `['auth', 'tenant']` and must be added to `tests/TenantIsolation/registry.php`, or CI fails. Queued jobs that touch business data implement `TenantAware` with `InteractsWithTenant`. Don't use raw queries (`DB::table`, `DB::select`, `whereRaw`, …) in `app/` or `routes/`: an architecture test fails unless the file is on its reviewed allowlist with a reason. Use `TenantCache` and `TenantRule` instead of the plain cache and `exists`/`unique` rules. See system architecture §5.2.1.
 
 Connect a local database client to MySQL at `127.0.0.1:3307` (user `erp`, password from `.env`).
