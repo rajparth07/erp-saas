@@ -4,6 +4,7 @@ use App\Domain\Identity\Actions\InviteMember;
 use App\Domain\Identity\Actions\SuspendMember;
 use App\Domain\Identity\Actions\UpdateMemberAccess;
 use App\Domain\Identity\Enums\SystemRole;
+use App\Domain\Identity\Support\AccessRules;
 use App\Domain\Identity\Support\MemberRoles;
 use App\Domain\Identity\Support\Roles;
 use App\Domain\Tenancy\Enums\MembershipStatus;
@@ -31,7 +32,7 @@ it('never gives a manufacturer member a role with staff-only permissions', funct
     $user = Tenancy::memberWithRole($this->a, SystemRole::Manufacturer);
 
     Tenancy::as($this->a, function () use ($user, $role): void {
-        expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), $role->value, [Portal::Manufacturer]))
+        expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), $role->value, [Portal::Manufacturer], $this->owner))
             ->toThrow(ValidationException::class, 'staff-only');
 
         expect(MemberRoles::of(membershipOf($user))?->name)->toBe(SystemRole::Manufacturer->value);
@@ -47,7 +48,7 @@ it('allows the manufacturer role on the manufacturer portal', function (): void 
     $user = Tenancy::memberWithRole($this->a, SystemRole::CustomerSupport);
 
     Tenancy::as($this->a, function () use ($user): void {
-        app(UpdateMemberAccess::class)->handle(membershipOf($user), SystemRole::Manufacturer->value, [Portal::Manufacturer]);
+        app(UpdateMemberAccess::class)->handle(membershipOf($user), SystemRole::Manufacturer->value, [Portal::Manufacturer], $this->owner);
 
         expect(MemberRoles::of(membershipOf($user))?->name)->toBe('manufacturer')
             ->and(membershipOf($user)->portal_access->all())->toBe([Portal::Manufacturer]);
@@ -57,28 +58,27 @@ it('allows the manufacturer role on the manufacturer portal', function (): void 
 it('keeps the manufacturer portal exclusive', function (): void {
     $user = Tenancy::memberWithRole($this->a, SystemRole::Manufacturer);
 
-    Tenancy::as($this->a, fn () => expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), SystemRole::Manufacturer->value, [Portal::Manufacturer, Portal::App]))
+    Tenancy::as($this->a, fn () => expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), SystemRole::Manufacturer->value, [Portal::Manufacturer, Portal::App], $this->owner))
         ->toThrow(ValidationException::class, 'only use the manufacturer portal'));
 });
 
 it('requires at least one portal', function (): void {
     $user = Tenancy::memberWithRole($this->a, SystemRole::CustomerSupport);
 
-    Tenancy::as($this->a, fn () => expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), SystemRole::CustomerSupport->value, []))
+    Tenancy::as($this->a, fn () => expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), SystemRole::CustomerSupport->value, [], $this->owner))
         ->toThrow(ValidationException::class));
 });
 
 it('keeps at least one active Business Owner', function (): void {
-    Tenancy::as($this->a, function (): void {
-        expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($this->owner), SystemRole::BusinessAdmin->value, [Portal::App]))
-            ->toThrow(ValidationException::class, 'at least one active Business Owner');
-    });
+    Tenancy::as($this->a, fn () => expect(fn () => AccessRules::assertNotLastOwner(membershipOf($this->owner)))
+        ->toThrow(ValidationException::class, 'at least one active Business Owner'));
 
     $second = Tenancy::memberWithRole($this->a, SystemRole::BusinessOwner);
 
     Tenancy::as($this->a, function () use ($second): void {
-        expect(fn () => app(SuspendMember::class)->handle(membershipOf($this->owner), $second))->not->toThrow(Throwable::class);
-        expect(fn () => app(SuspendMember::class)->handle(membershipOf($second), $this->owner))
+        expect(fn () => AccessRules::assertNotLastOwner(membershipOf($this->owner)))->not->toThrow(Throwable::class);
+        app(SuspendMember::class)->handle(membershipOf($this->owner), $second);
+        expect(fn () => AccessRules::assertNotLastOwner(membershipOf($second)))
             ->toThrow(ValidationException::class, 'at least one active Business Owner');
     });
 });
@@ -101,7 +101,7 @@ it('suspending keeps the role so reactivation restores access', function (): voi
 it('rejects unknown roles', function (): void {
     $user = Tenancy::memberWithRole($this->a, SystemRole::CustomerSupport);
 
-    Tenancy::as($this->a, fn () => expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), 'super_admin', [Portal::App]))
+    Tenancy::as($this->a, fn () => expect(fn () => app(UpdateMemberAccess::class)->handle(membershipOf($user), 'super_admin', [Portal::App], $this->owner))
         ->toThrow(ValidationException::class, 'valid role'));
 
     expect(Tenancy::as($this->a, fn () => Roles::find('super_admin')))->toBeNull();

@@ -60,6 +60,7 @@ final class AcceptInvitation
             $portals = array_values($locked->portal_access->all());
 
             AccessRules::assertPortals($portals);
+            AccessRules::assertOwnerKeepsAppPortal($role, $portals);
             AccessRules::assertRoleFitsPortals($role, $portals);
 
             $membership = TenantMembership::query()->create([

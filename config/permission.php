@@ -116,9 +116,14 @@ return [
     /*
      * When set to true, the method for checking permissions will be registered on the gate.
      * Set this to false if you want to implement custom logic for checking permissions.
+     *
+     * Off (milestone 2.3 review): the package's gate hook answers an ability named like a
+     * permission (`team.manage`) from the permission alone, skipping the policy's check that the
+     * record belongs to the current business. Authorisation goes through policies
+     * (Identity\Policies\TenantPolicy), which check the permission and the record's business.
      */
 
-    'register_permission_check_method' => true,
+    'register_permission_check_method' => false,
 
     /*
      * When set to true, Laravel\Octane\Events\OperationTerminated event listener will be registered

@@ -13,6 +13,13 @@ All notable changes to this project are documented here. Format based on [Keep a
 - Account: `users.status`, `last_login_at`, `locale`; disabled accounts are signed out; per-business 2FA requirement; `/businesses` landing and chooser; invitation acceptance and sign-up from an invitation link.
 - Tests: roles and permissions per business, access rules, portal separation, platform sign-in and session separation, invitations, team management, sign-up, landing, account security, portal architecture; all new tenant routes in the isolation harness, which now runs each route as the role that uses it.
 
+### Fixed — 2026-12-11 — Milestone 2.3 review (before merge)
+
+- **C1:** a Business Admin could promote themselves to Business Owner, invite owners, and suspend or lock out the real owner. Now nobody changes their own membership, only a Business Owner gives the owner role or changes an owner's membership, and owners keep the Owner/Admin portal. The team page offers only allowed changes.
+- **H1:** a `User` object reused across businesses kept the first business's loaded roles. Roles and permissions relations now reload when the business changes; they are also hidden from serialisation.
+- **H2:** the permission package's gate hook let an ability named like a permission skip the policy's business check. Turned off.
+- **H3:** deleting an account that belongs to a business failed with a database error. It's now refused with a clear message.
+
 ### Changed — 2026-12-11 — Milestone 2.3
 
 - Sign-up asks for a business name and creates the business with the new user as Business Owner (owner decision, option A).

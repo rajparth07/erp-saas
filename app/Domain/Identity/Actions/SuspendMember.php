@@ -24,6 +24,7 @@ final class SuspendMember
             throw AccessRuleViolation::on('member', 'You can\'t suspend yourself.');
         }
 
+        AccessRules::assertActorMayChange($actor, $membership);
         AccessRules::assertNotLastOwner($membership, 'member');
 
         $membership->status = MembershipStatus::Suspended;

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Domain\Tenancy\Models\TenantMembership;
+use App\Domain\Tenancy\Support\TenantContext;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -34,7 +35,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'roles', 'permissions'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -55,6 +56,57 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         'status' => 'active',
         'locale' => 'en',
     ];
+
+    /**
+     * Relations whose rows depend on the current business (permission package teams mode).
+     */
+    private const array BUSINESS_RELATIONS = ['roles', 'permissions'];
+
+    /**
+     * The business each loaded business relation was loaded for.
+     *
+     * @var array<string, int|null>
+     */
+    private array $relationBusiness = [];
+
+    /**
+     * Records the business a roles or permissions relation is loaded for.
+     *
+     * @param  string  $relation
+     * @param  mixed  $value
+     * @return $this
+     */
+    public function setRelation($relation, $value)
+    {
+        if (in_array($relation, self::BUSINESS_RELATIONS, true)) {
+            $this->relationBusiness[$relation] = app(TenantContext::class)->idOrNull();
+        }
+
+        return parent::setRelation($relation, $value);
+    }
+
+    /**
+     * A roles or permissions relation loaded for another business (or none) counts as not loaded,
+     * so it is read again for the current business. Without this, the same User object used in
+     * two businesses (runAs loops, commands, jobs) would answer with the first business's roles.
+     *
+     * @param  string  $key
+     */
+    public function relationLoaded($key): bool
+    {
+        if (in_array($key, self::BUSINESS_RELATIONS, true) && parent::relationLoaded($key)) {
+            $current = app(TenantContext::class)->idOrNull();
+
+            if (! array_key_exists($key, $this->relationBusiness) || $this->relationBusiness[$key] !== $current) {
+                $this->unsetRelation($key);
+                unset($this->relationBusiness[$key]);
+
+                return false;
+            }
+        }
+
+        return parent::relationLoaded($key);
+    }
 
     public function isActive(): bool
     {

@@ -9,11 +9,13 @@ use App\Domain\Identity\Support\MemberRoles;
 use App\Domain\Identity\Support\Roles;
 use App\Domain\Tenancy\Enums\Portal;
 use App\Domain\Tenancy\Models\TenantMembership;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Changes a member's role and portal access in the current business, under the access rules.
+ * Changes a member's role and portal access in the current business, under the access rules
+ * (including who may change whom: see AccessRules).
  */
 final class UpdateMemberAccess
 {
@@ -22,11 +24,14 @@ final class UpdateMemberAccess
      *
      * @throws ValidationException
      */
-    public function handle(TenantMembership $membership, string $roleName, array $portals): void
+    public function handle(TenantMembership $membership, string $roleName, array $portals, User $actor): void
     {
         $role = Roles::find($roleName) ?? throw AccessRuleViolation::on('role', 'Choose a valid role.');
 
+        AccessRules::assertActorMayChange($actor, $membership, 'role');
+        AccessRules::assertActorMayGrant($actor, $role);
         AccessRules::assertPortals($portals);
+        AccessRules::assertOwnerKeepsAppPortal($role, $portals);
         AccessRules::assertRoleFitsPortals($role, $portals);
 
         if ($roleName !== SystemRole::BusinessOwner->value) {

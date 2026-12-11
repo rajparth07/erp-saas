@@ -35,7 +35,9 @@ final class InviteMember
         $email = Str::lower(trim($email));
         $role = Roles::find($roleName) ?? throw AccessRuleViolation::on('role', 'Choose a valid role.');
 
+        AccessRules::assertActorMayGrant($inviter, $role);
         AccessRules::assertPortals($portals);
+        AccessRules::assertOwnerKeepsAppPortal($role, $portals);
         AccessRules::assertRoleFitsPortals($role, $portals);
 
         $existingUser = User::query()->where('email', $email)->first();

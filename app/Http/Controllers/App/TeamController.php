@@ -26,8 +26,11 @@ final class TeamController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
+        $actorIsOwner = AccessRules::actorIsOwner($actor);
+        $canManage = $actor->checkPermissionTo('team.manage');
+
         $members = TenantMembership::query()->with('user.roles')->orderBy('id')->get()
-            ->map(function (TenantMembership $membership) use ($actor): array {
+            ->map(function (TenantMembership $membership) use ($actor, $actorIsOwner, $canManage): array {
                 /** @var Role|null $role */
                 $role = $membership->user?->roles->first();
 
@@ -40,6 +43,9 @@ final class TeamController extends Controller
                     'portal_access' => $membership->portal_access->map(fn (Portal $p) => $p->value)->values()->all(),
                     'joined_at' => $membership->joined_at?->toIso8601String(),
                     'is_self' => $membership->user_id === $actor->id,
+                    // Mirrors AccessRules::assertActorMayChange (the server checks again).
+                    'manageable' => $canManage && $membership->user_id !== $actor->id
+                        && ($actorIsOwner || $role?->name !== SystemRole::BusinessOwner->value),
                 ];
             });
 
@@ -57,12 +63,14 @@ final class TeamController extends Controller
         return Inertia::render('app/team/index', [
             'members' => $members,
             'invitations' => $invitations,
-            'roles' => Roles::all()->map(fn (Role $role): array => [
-                'name' => $role->name,
-                'label' => $role->label(),
-                'manufacturer_allowed' => AccessRules::staffOnlyPermissionsOf($role) === [],
-                'default_portals' => array_map(fn (Portal $p) => $p->value, $role->systemRole()?->defaultPortals() ?? [Portal::App]),
-            ])->values(),
+            'roles' => Roles::all()
+                ->reject(fn (Role $role) => ! $actorIsOwner && $role->name === SystemRole::BusinessOwner->value)
+                ->map(fn (Role $role): array => [
+                    'name' => $role->name,
+                    'label' => $role->label(),
+                    'manufacturer_allowed' => AccessRules::staffOnlyPermissionsOf($role) === [],
+                    'default_portals' => array_map(fn (Portal $p) => $p->value, $role->systemRole()?->defaultPortals() ?? [Portal::App]),
+                ])->values(),
             'portals' => array_map(fn (Portal $p) => ['value' => $p->value, 'label' => match ($p) {
                 Portal::App => 'Owner/Admin',
                 Portal::Manufacturer => 'Manufacturer',
@@ -70,7 +78,7 @@ final class TeamController extends Controller
             }], Portal::cases()),
             'can' => [
                 'invite' => Gate::allows('create', Invitation::class),
-                'manage' => $actor->checkPermissionTo('team.manage'),
+                'manage' => $canManage,
             ],
         ]);
     }

@@ -21,7 +21,9 @@ final class MemberController extends Controller
     {
         Gate::authorize('update', $membership);
 
-        $action->handle($membership, (string) $request->validated('role'), $request->portals());
+        /** @var User $actor */
+        $actor = $request->user();
+        $action->handle($membership, (string) $request->validated('role'), $request->portals(), $actor);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Member updated.']);
 
@@ -41,11 +43,13 @@ final class MemberController extends Controller
         return back();
     }
 
-    public function reactivate(Tenant $tenant, TenantMembership $membership, ReactivateMember $action): RedirectResponse
+    public function reactivate(Request $request, Tenant $tenant, TenantMembership $membership, ReactivateMember $action): RedirectResponse
     {
         Gate::authorize('suspend', $membership);
 
-        $action->handle($membership);
+        /** @var User $actor */
+        $actor = $request->user();
+        $action->handle($membership, $actor);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Member reactivated.']);
 

@@ -25,6 +25,7 @@ type Member = {
     portal_access: string[];
     joined_at: string | null;
     is_self: boolean;
+    manageable: boolean;
 };
 type Invitation = {
     id: number;
@@ -153,7 +154,7 @@ function MemberRow({
                 {member.status !== 'active' && (
                     <Badge variant="destructive">{member.status}</Badge>
                 )}
-                {props.can.manage && !member.is_self && (
+                {member.manageable && (
                     <div className="flex gap-2">
                         <Button
                             size="sm"
