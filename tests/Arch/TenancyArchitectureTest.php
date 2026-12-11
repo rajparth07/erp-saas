@@ -60,6 +60,98 @@ it('allows removing global scopes only inside the tenancy module', function (): 
     expect($offenders)->toBe([]);
 });
 
+/*
+| Raw database access bypasses the tenant filter, so it is not allowed in app/ or routes/ outside
+| reviewed places. Eloquent models (with BelongsToTenant) are the way to read and write business
+| data. DB::transaction() and the other methods below don't query data and are always allowed.
+| To approve a file, add it to RAW_DB_ALLOWED_FILES with the reason, in the same pull request
+| that a reviewer checks.
+*/
+
+const RAW_DB_SAFE_FACADE_METHODS = [
+    'transaction', 'beginTransaction', 'commit', 'rollBack', 'transactionLevel', 'afterCommit',
+    'prohibitDestructiveCommands', 'listen', 'whenQueryingForLongerThan',
+];
+
+/** @var array<string, string> path relative to the project root => reason */
+const RAW_DB_ALLOWED_FILES = [];
+
+/**
+ * @return list<string> one entry per raw database access found in the code
+ */
+function rawDatabaseAccess(string $code): array
+{
+    $found = [];
+
+    if (preg_match_all('/\bDB::(\w+)\s*\(/', $code, $matches)) {
+        foreach ($matches[1] as $method) {
+            if (! in_array($method, RAW_DB_SAFE_FACADE_METHODS, true)) {
+                $found[] = "DB::{$method}()";
+            }
+        }
+    }
+
+    $patterns = [
+        '/->(whereRaw|orWhereRaw|havingRaw|orHavingRaw|selectRaw|orderByRaw|groupByRaw|fromRaw|joinRaw)\s*\(/' => '%s()',
+        '/\b(?:app|resolve)\(\s*[\'"](db|db\.connection)[\'"]\s*\)/' => "container '%s'",
+        '/->(getPdo|getReadPdo|unprepared)\s*\(/' => '%s()',
+        '/\bnew\s+\\\\?(?:Illuminate\\\\Database\\\\Query\\\\)?(Expression)\s*\(/' => 'new %s()',
+        '/\buse\s+(Illuminate\\\\Database\\\\(?:ConnectionInterface|DatabaseManager|Connection|Query\\\\Builder))\s*;/' => 'use %s',
+    ];
+
+    foreach ($patterns as $pattern => $label) {
+        if (preg_match_all($pattern, $code, $matches)) {
+            foreach ($matches[1] as $name) {
+                $found[] = sprintf($label, $name);
+            }
+        }
+    }
+
+    return $found;
+}
+
+it('detects raw database access in code samples', function (string $code, bool $flagged): void {
+    expect(rawDatabaseAccess($code) !== [])->toBe($flagged);
+})->with([
+    'DB::table' => ["DB::table('orders')->get();", true],
+    'DB::select' => ["DB::select('select * from orders');", true],
+    'DB::statement' => ["DB::statement('truncate orders');", true],
+    'DB::raw' => ["Order::query()->where('x', DB::raw('1'));", true],
+    'DB::connection' => ["DB::connection('mysql')->table('orders');", true],
+    'whereRaw' => ["Order::query()->whereRaw('tenant_id = 1');", true],
+    'selectRaw' => ["\$q->selectRaw('count(*)');", true],
+    'db container' => ["app('db')->table('orders');", true],
+    'PDO' => ['$connection->getPdo();', true],
+    'expression' => ["new Expression('1');", true],
+    'connection injection' => ['use Illuminate\Database\ConnectionInterface;', true],
+    'query builder injection' => ['use Illuminate\Database\Query\Builder;', true],
+    'transaction' => ['DB::transaction(fn () => null);', false],
+    'eloquent' => ["Order::query()->where('status', 'open')->get();", false],
+    'eloquent builder' => ['use Illuminate\Database\Eloquent\Builder;', false],
+    'destructive guard' => ['DB::prohibitDestructiveCommands(true);', false],
+]);
+
+it('allows raw database access only in reviewed files', function (): void {
+    $offenders = collect(Finder::create()->files()->name('*.php')->in([app_path(), base_path('routes')]))
+        ->mapWithKeys(fn ($file) => [
+            str_replace('\\', '/', substr($file->getRealPath(), strlen(base_path()) + 1)) => rawDatabaseAccess($file->getContents()),
+        ])
+        ->filter(fn (array $found, string $path) => $found !== [] && ! array_key_exists($path, RAW_DB_ALLOWED_FILES))
+        ->map(fn (array $found) => implode(', ', array_unique($found)))
+        ->all();
+
+    expect($offenders)->toBe([]);
+});
+
+it('keeps the raw database allowlist free of stale entries', function (): void {
+    expect(RAW_DB_ALLOWED_FILES)->toBeArray();
+
+    foreach (array_keys(RAW_DB_ALLOWED_FILES) as $path) {
+        expect(base_path($path))->toBeFile();
+        expect(rawDatabaseAccess((string) file_get_contents(base_path($path))))->not->toBe([], "{$path} no longer needs to be allowlisted");
+    }
+});
+
 arch('domain code does not depend on the HTTP layer')
     ->expect('App\Domain')
     ->not->toUse('App\Http');
