@@ -2,7 +2,7 @@
 
 A multi-tenant ERP for e-commerce brands — initially fashion and apparel — covering Shopify order sync, automatic daily manufacturing sheets, production tracking, inventory, shipping (Blue Dart first), payments and reconciliation (Razorpay first), RTO, returns and refunds, and business analytics.
 
-> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Code is in the private GitHub repository `rajparth07/erp-saas` (first commit 2026-12-11). CI runs on every push and pull request. Milestone 2.2 (tenancy core) is in review.**
+> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Code is in the private GitHub repository `rajparth07/erp-saas` (first commit 2026-12-11). CI runs on every push and pull request. Milestone 2.2 (tenancy core) is merged; milestone 2.3 awaits approval.**
 > The Laravel 13 + React starter kit is running in Docker. No ERP business modules exist yet. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
 ## Documentation

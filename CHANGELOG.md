@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Merged — 2026-12-11 — Milestone 2.2: tenancy core
+
+- [PR #6](https://github.com/rajparth07/erp-saas/pull/6) merged into `main` as `e562df6` after CI passed (146 PHP tests, Vitest, build, lint, types, audits) and owner review. The feature branch was deleted.
+
 ### Added — 2026-12-11 — Milestone 2.2: tenancy core
 
 - Migrations: `tenants` [G][SD], `tenant_user` [T], `tenant_sequences` [T]. Blueprint macros `tenantOwned()`, `tenantForeignId()` (composite FK, RESTRICT), `timestampsMs()`, `softDeletesMs()`.
