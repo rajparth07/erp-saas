@@ -47,14 +47,14 @@ it('stores the in-app copy with the business it was sent from, even when deliver
     expect($stored)->toBeInstanceOf(BusinessDatabaseNotification::class)
         ->and($stored->tenant_id)->toBe($this->a->id)
         ->and($stored->type)->toBe('fixture.parcel_delayed')
-        ->and($stored->data)->toBe(['reference' => 'P-1']);
+        ->and($stored->data)->toBe(['title' => 'Parcel P-1 is delayed', 'body' => 'A parcel is running late.', 'path' => null]);
 });
 
 it('shows a user only the current business\'s notifications', function (): void {
     Tenancy::as($this->a, fn () => $this->owner->notify(new ParcelDelayed('A-1')));
     Tenancy::as($this->b, fn () => $this->owner->notify(new ParcelDelayed('B-1')));
 
-    expect(Tenancy::as($this->a, fn () => $this->owner->notifications()->pluck('data')->pluck('reference')->all()))->toBe(['A-1'])
+    expect(Tenancy::as($this->a, fn () => $this->owner->notifications()->pluck('data')->pluck('title')->all()))->toBe(['Parcel A-1 is delayed'])
         ->and(Tenancy::as($this->b, fn () => $this->owner->unreadNotifications()->count()))->toBe(1);
 });
 

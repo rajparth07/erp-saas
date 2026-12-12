@@ -1,31 +1,30 @@
 import { Form, Head, usePage } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageBody, PageHeader } from '@/components/app/page-header';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import type { PortalProps } from '@/types';
 
 export default function SecuritySettings({
     requireTwoFactor,
 }: {
     requireTwoFactor: boolean;
 }) {
-    const { portal } = usePage<{ portal: PortalProps }>().props;
+    const { portal } = usePage().props;
 
     return (
         <>
             <Head title="Security settings" />
-            <div className="flex max-w-2xl flex-1 flex-col gap-6 p-4 md:p-6">
-                <Heading
+            <PageBody>
+                <PageHeader
                     title="Security"
-                    description="Sign-in rules for everyone in this business"
+                    description="Sign-in rules for everyone in this business."
                 />
                 <Form
                     action={`/app/${portal?.business.slug}/settings/security`}
                     method="put"
                     options={{ preserveScroll: true }}
-                    className="space-y-4"
+                    className="max-w-2xl space-y-4"
                 >
                     {({ errors, processing }) => (
                         <>
@@ -59,7 +58,7 @@ export default function SecuritySettings({
                         </>
                     )}
                 </Form>
-            </div>
+            </PageBody>
         </>
     );
 }

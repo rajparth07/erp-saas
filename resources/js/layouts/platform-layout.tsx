@@ -1,37 +1,56 @@
-import { Form, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
-import AppLogo from '@/components/app-logo';
-import { Button } from '@/components/ui/button';
+import { CommandPalette } from '@/components/shell/command-palette';
+import {
+    PlatformUserMenu,
+    signOutPlatform,
+} from '@/components/shell/platform-user-menu';
+import { ShellFrame } from '@/components/shell/shell-frame';
+import type { BreadcrumbItem } from '@/types';
 
-/** Layout of the internal platform admin interface. Deliberately separate from the tenant portals. */
-export default function PlatformLayout({ children }: { children: ReactNode }) {
-    const { auth } = usePage<{
-        auth: { user: { name: string; email: string } | null };
-    }>().props;
+/**
+ * Platform admin interface (/platform): the internal console for running the SaaS platform
+ * (businesses, plans, subscriptions, integration health). Separate accounts, guard and session
+ * from business users; no business switcher, no business navigation, and no business's daily
+ * operations.
+ */
+export default function PlatformLayout({
+    breadcrumbs = [],
+    children,
+}: {
+    breadcrumbs?: BreadcrumbItem[];
+    children: ReactNode;
+}) {
+    const { platform } = usePage().props;
+    const navigation = platform?.navigation ?? [];
 
     return (
-        <div className="min-h-screen bg-muted/30">
-            <header className="flex h-14 items-center justify-between border-b bg-background px-6">
-                <div className="flex items-center gap-3">
-                    <AppLogo />
-                    <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                        Platform admin
-                    </span>
+        <ShellFrame
+            label="Platform admin"
+            navLabel="Platform"
+            navigation={navigation}
+            homeHref={navigation[0]?.href ?? '/platform'}
+            breadcrumbs={breadcrumbs}
+            banner={
+                <div className="flex items-center gap-2 border-b border-tone-warning-foreground/20 bg-tone-warning px-4 py-1.5 text-xs font-medium text-tone-warning-foreground">
+                    <ShieldAlert aria-hidden className="size-3.5" />
+                    Internal platform administration. Changes here affect every
+                    business.
                 </div>
-                {auth.user && (
-                    <div className="flex items-center gap-3 text-sm">
-                        <span className="text-muted-foreground">
-                            {auth.user.email}
-                        </span>
-                        <Form action="/platform/logout" method="post">
-                            <Button variant="outline" size="sm">
-                                Log out
-                            </Button>
-                        </Form>
-                    </div>
-                )}
-            </header>
-            <main className="p-6">{children}</main>
-        </div>
+            }
+            topBarEnd={
+                <CommandPalette
+                    navigation={navigation}
+                    account={{
+                        kind: 'platform-admin',
+                        onSignOut: signOutPlatform,
+                    }}
+                />
+            }
+            userMenu={<PlatformUserMenu />}
+        >
+            {children}
+        </ShellFrame>
     );
 }

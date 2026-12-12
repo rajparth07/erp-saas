@@ -58,12 +58,23 @@ $notification = fn (): BusinessDatabaseNotification => BusinessDatabaseNotificat
     'data' => ['message' => 'Test'],
 ]);
 
+// An in-app notification of the business's newest member: the manufacturer or warehouse user the
+// harness has just added to act on the portal routes.
+$newestMemberNotification = fn (): BusinessDatabaseNotification => BusinessDatabaseNotification::query()->create([
+    'id' => (string) Str::uuid(),
+    'type' => 'test.notification',
+    'notifiable_type' => (new User)->getMorphClass(),
+    'notifiable_id' => TenantMembership::query()->orderByDesc('id')->value('user_id'),
+    'data' => ['title' => 'Test', 'body' => null, 'path' => null],
+]);
+
 // Owner/Admin portal
 TenantRoutes::register('/app/{tenant}');
 TenantRoutes::register('/app/{tenant}/team');
 TenantRoutes::register('/app/{tenant}/roles');
 TenantRoutes::register('/app/{tenant}/activity');
 TenantRoutes::register('/app/{tenant}/attachments/{record}', $attachment);
+TenantRoutes::register('/app/{tenant}/notifications');
 TenantRoutes::register('/app/{tenant}/notifications/read-all', methods: ['POST']);
 TenantRoutes::register('/app/{tenant}/notifications/{record}/read', $notification, ['POST']);
 TenantRoutes::register('/app/{tenant}/settings/security', methods: ['GET', 'PUT']);
@@ -75,6 +86,12 @@ TenantRoutes::register('/app/{tenant}/team/members/{record}/reactivate', $member
 
 // Manufacturer portal
 TenantRoutes::register('/portal/{tenant}', as: SystemRole::Manufacturer);
+TenantRoutes::register('/portal/{tenant}/notifications', as: SystemRole::Manufacturer);
+TenantRoutes::register('/portal/{tenant}/notifications/read-all', methods: ['POST'], as: SystemRole::Manufacturer);
+TenantRoutes::register('/portal/{tenant}/notifications/{record}/read', $newestMemberNotification, ['POST'], as: SystemRole::Manufacturer);
 
 // Warehouse/Dispatch portal
 TenantRoutes::register('/warehouse/{tenant}', as: SystemRole::WarehouseStaff);
+TenantRoutes::register('/warehouse/{tenant}/notifications', as: SystemRole::WarehouseStaff);
+TenantRoutes::register('/warehouse/{tenant}/notifications/read-all', methods: ['POST'], as: SystemRole::WarehouseStaff);
+TenantRoutes::register('/warehouse/{tenant}/notifications/{record}/read', $newestMemberNotification, ['POST'], as: SystemRole::WarehouseStaff);

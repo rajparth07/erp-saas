@@ -28,6 +28,7 @@ Route::get('activity', [ActivityController::class, 'index'])->name('activity.ind
 Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
 
 // In-app notifications of the signed-in user in this business.
+Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
 Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
 Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification')->name('notifications.read');
 

@@ -7,6 +7,7 @@ use App\Domain\Tenancy\Support\TenantContext;
 use App\Http\Support\Navigation;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -48,6 +49,10 @@ class HandleInertiaRequests extends Middleware
             // The current business and portal navigation. Resolved when the page renders, after the
             // tenant middleware has run; null outside the portals.
             'portal' => fn () => $this->portal($request),
+            // Navigation of the internal platform admin interface; null everywhere else.
+            'platform' => fn () => $request->is('platform', 'platform/*') && Auth::guard('platform')->check()
+                ? ['navigation' => Navigation::platform()]
+                : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

@@ -1,7 +1,9 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import Heading from '@/components/heading';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Head, router, usePage } from '@inertiajs/react';
+import { Activity as ActivityIcon } from 'lucide-react';
+import { DataTable } from '@/components/app/data-table';
+import { EmptyState } from '@/components/app/empty-state';
+import { FilterBar } from '@/components/app/filter-bar';
+import { PageBody, PageHeader } from '@/components/app/page-header';
 import {
     Select,
     SelectContent,
@@ -9,7 +11,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import type { PortalProps } from '@/types';
 
 type Values = Record<string, unknown> | null;
 
@@ -67,7 +68,7 @@ function Changes({ entry }: { entry: Entry }) {
     }
 
     return (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
             {keys.map((key) => (
                 <div key={key} className="contents">
                     <dt className="text-muted-foreground">{key}</dt>
@@ -101,8 +102,8 @@ export default function Activity({
     events,
     filters,
 }: Props) {
-    const { portal } = usePage<{ portal: PortalProps }>().props;
-    const base = `/app/${portal?.business.slug}/activity`;
+    const { portal } = usePage().props;
+    const base = `/app/${portal?.business.slug ?? ''}/activity`;
 
     const filter = (value: string) =>
         router.get(base, value === ALL ? {} : { event: value }, {
@@ -113,15 +114,15 @@ export default function Activity({
     return (
         <>
             <Head title="Activity" />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                    <Heading
-                        title="Activity"
-                        description="Who changed what in this business, newest first. Entries are kept permanently and can't be edited or removed."
-                    />
+            <PageBody>
+                <PageHeader
+                    title="Activity"
+                    description="Who changed what in this business, newest first. Entries are kept permanently and can't be edited or removed."
+                />
+                <FilterBar active={filters.event !== null} clearHref={base}>
                     <Select value={filters.event ?? ALL} onValueChange={filter}>
                         <SelectTrigger
-                            className="w-64"
+                            className="w-64 bg-background"
                             aria-label="Filter by event"
                         >
                             <SelectValue />
@@ -138,81 +139,86 @@ export default function Activity({
                             ))}
                         </SelectContent>
                     </Select>
-                </div>
-
-                {entries.length === 0 ? (
-                    <p className="rounded-xl border p-8 text-center text-sm text-muted-foreground">
-                        No activity recorded yet.
-                    </p>
-                ) : (
-                    <ol className="divide-y rounded-xl border">
-                        {entries.map((entry) => (
-                            <li key={entry.id} className="p-4">
-                                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-medium">
-                                            {entry.label}
-                                        </span>
-                                        <Badge
-                                            variant="outline"
-                                            className="font-mono text-[10px]"
-                                        >
-                                            {entry.event}
-                                        </Badge>
-                                    </div>
-                                    <time
-                                        dateTime={entry.created_at}
-                                        className="text-xs text-muted-foreground"
-                                    >
-                                        {new Date(
-                                            entry.created_at,
-                                        ).toLocaleString()}
-                                    </time>
-                                </div>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    {entry.actor}
-                                    {entry.subject && <> · {entry.subject}</>}
+                </FilterBar>
+                <DataTable
+                    caption="Activity"
+                    rows={entries}
+                    rowKey={(entry) => entry.id}
+                    pagination={{
+                        previous,
+                        next,
+                        previousLabel: 'Newer',
+                        nextLabel: 'Older',
+                    }}
+                    empty={
+                        <EmptyState
+                            icon={ActivityIcon}
+                            title={
+                                filters.event
+                                    ? 'No activity of this kind'
+                                    : 'No activity recorded yet'
+                            }
+                        />
+                    }
+                    columns={[
+                        {
+                            key: 'when',
+                            header: 'When',
+                            className: 'whitespace-nowrap',
+                            cell: (entry) => (
+                                <time
+                                    dateTime={entry.created_at}
+                                    className="text-muted-foreground"
+                                >
+                                    {new Date(
+                                        entry.created_at,
+                                    ).toLocaleString()}
+                                </time>
+                            ),
+                        },
+                        {
+                            key: 'event',
+                            header: 'Event',
+                            cell: (entry) => (
+                                <span className="flex flex-col gap-1">
+                                    <span className="font-medium">
+                                        {entry.label}
+                                    </span>
+                                    <code className="text-[11px] text-muted-foreground">
+                                        {entry.event}
+                                    </code>
+                                </span>
+                            ),
+                        },
+                        {
+                            key: 'actor',
+                            header: 'By',
+                            cell: (entry) => entry.actor,
+                        },
+                        {
+                            key: 'subject',
+                            header: 'Record',
+                            cell: (entry) => entry.subject ?? '—',
+                            hideOnMobile: true,
+                        },
+                        {
+                            key: 'details',
+                            header: 'Details',
+                            className: 'max-w-md',
+                            cell: (entry) => (
+                                <>
+                                    <Changes entry={entry} />
                                     {entry.ip_address && (
-                                        <> · {entry.ip_address}</>
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            IP {entry.ip_address}
+                                        </p>
                                     )}
-                                </p>
-                                <Changes entry={entry} />
-                            </li>
-                        ))}
-                    </ol>
-                )}
-
-                {(previous || next) && (
-                    <div className="flex justify-between">
-                        <Button
-                            variant="outline"
-                            disabled={!previous}
-                            asChild={!!previous}
-                        >
-                            {previous ? (
-                                <Link href={previous} preserveScroll>
-                                    Newer
-                                </Link>
-                            ) : (
-                                <span>Newer</span>
-                            )}
-                        </Button>
-                        <Button
-                            variant="outline"
-                            disabled={!next}
-                            asChild={!!next}
-                        >
-                            {next ? (
-                                <Link href={next} preserveScroll>
-                                    Older
-                                </Link>
-                            ) : (
-                                <span>Older</span>
-                            )}
-                        </Button>
-                    </div>
-                )}
-            </div>
+                                </>
+                            ),
+                        },
+                    ]}
+                />
+            </PageBody>
         </>
     );
 }

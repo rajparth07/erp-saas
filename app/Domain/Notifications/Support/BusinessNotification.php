@@ -19,8 +19,9 @@ use Illuminate\Notifications\Notification;
  *
  * Only active members of the business receive it (shouldSend()).
  *
- * Subclasses give an eventKey(), the default channels, toArray() for the in-app copy and, when
- * mail is a channel, toMail().
+ * Subclasses give an eventKey(), the default channels, toMessage() for the in-app copy (title,
+ * body and a link inside the business; see NotificationMessage) and, when mail is a channel,
+ * toMail().
  */
 abstract class BusinessNotification extends Notification implements ShouldQueue
 {
@@ -97,6 +98,22 @@ abstract class BusinessNotification extends Notification implements ShouldQueue
     public function middleware(object $notifiable, string $channel): array
     {
         return [new RestoreNotificationTenant($this->tenantId)];
+    }
+
+    /**
+     * The in-app copy.
+     */
+    abstract public function toMessage(object $notifiable): NotificationMessage;
+
+    /**
+     * Stored as the in-app notification's data. Always the NotificationMessage shape, so every
+     * notification can be listed the same way.
+     *
+     * @return array{title: string, body: string|null, path: string|null}
+     */
+    final public function toArray(object $notifiable): array
+    {
+        return $this->toMessage($notifiable)->toArray();
     }
 
     public function databaseType(object $notifiable): string

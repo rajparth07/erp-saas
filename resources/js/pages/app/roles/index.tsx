@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageBody, PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 
 type Permission = {
@@ -14,8 +14,8 @@ export default function Roles({ roles }: { roles: Role[] }) {
     return (
         <>
             <Head title="Roles" />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                <Heading
+            <PageBody>
+                <PageHeader
                     title="Roles"
                     description="The default roles of this business and what each can do. Staff-only permissions can never be given to manufacturer members."
                 />
@@ -33,7 +33,7 @@ export default function Roles({ roles }: { roles: Role[] }) {
                         return (
                             <section
                                 key={role.name}
-                                className="rounded-xl border p-4"
+                                className="rounded-xl border bg-card p-5"
                             >
                                 <h2 className="font-medium">{role.label}</h2>
                                 <p className="mb-3 text-xs text-muted-foreground">
@@ -70,7 +70,7 @@ export default function Roles({ roles }: { roles: Role[] }) {
                         );
                     })}
                 </div>
-            </div>
+            </PageBody>
         </>
     );
 }
