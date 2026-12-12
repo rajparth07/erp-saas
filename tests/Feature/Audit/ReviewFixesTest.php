@@ -251,6 +251,18 @@ it('M4: releases the key after a web form fails validation', function (): void {
     expect(Tenancy::as($this->a, fn () => IdempotencyKey::query()->count()))->toBe(0);
 });
 
+it('M4: stores a success that directly follows a failed form, so its retry is replayed', function (): void {
+    $this->actingAs($this->owner)->from('/app/alpha');
+
+    $this->withHeader('Idempotency-Key', 'outcome-key-04')->post('/app/alpha/__outcome', ['outcome' => 'invalid'])
+        ->assertSessionHasErrors('required_field');
+    $this->withHeader('Idempotency-Key', 'outcome-key-05')->postJson('/app/alpha/__outcome')->assertCreated()->assertJson(['call' => 2]);
+    $this->withHeader('Idempotency-Key', 'outcome-key-05')->postJson('/app/alpha/__outcome')
+        ->assertCreated()->assertJson(['call' => 2])->assertHeader('Idempotent-Replayed', 'true');
+
+    expect($this->calls)->toBe(2);
+});
+
 it('M4: does not store a redirect to password confirmation, so the retry goes through', function (): void {
     Notification::fake();
     $body = ['email' => 'new@example.com', 'role' => 'customer_support', 'portal_access' => ['app']];

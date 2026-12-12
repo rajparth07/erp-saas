@@ -24,6 +24,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - **M3:** business notifications reached suspended members and non-members, including by email. Only active members of the business receive them.
 - **M4:** idempotency stored temporary outcomes (password-confirmation redirects, 403, 429, validation failures), blocking the retry for 24 hours, and a key left "processing" by a crashed request blocked it too. Only final outcomes are stored, abandoned keys can be taken over after 5 minutes, and stored redirects replay as redirects.
 - **M5:** `TransitionStatus` silently discarded other unsaved changes on the record. It refuses such a record now.
+- Final review: a successful request that directly followed a failed form wasn't stored, because validation errors left over from the previous request were read as its own, so a retry with the same key ran the action again. Only errors flashed by the current request count now. The docs no longer claim the status guard stops `saveQuietly()`, `withoutEvents()`, bulk updates or raw SQL, and they list the limits of application-level append-only protection.
 - Low: reasons over 500 characters gave a database error (now a validation error); redaction matched parts of words (`passport`, `bypass`) and missed `pin`, account numbers, session IDs and bearer tokens (now whole-word matching with those added).
 
 ### Changed — 2026-12-12 — Milestone 2.4

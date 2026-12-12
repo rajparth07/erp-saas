@@ -155,8 +155,10 @@ final class EnsureIdempotency
             return false;
         }
 
-        // A form that failed validation is sent back with the errors in the session.
-        if ($request->hasSession() && $request->session()->has('errors')) {
+        // A form that failed validation is sent back with the errors flashed to the session. Only
+        // errors flashed by this request count: errors flashed by the previous request stay
+        // readable for one more request and say nothing about this one.
+        if ($request->hasSession() && in_array('errors', (array) $request->session()->get('_flash.new', []), true)) {
             return false;
         }
 
