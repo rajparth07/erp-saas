@@ -33,6 +33,11 @@ final class IllegalStatusTransition extends DomainException
         return new self("A reason is required to change the {$field} to {$to}.", 'reason');
     }
 
+    public static function reasonTooLong(int $max): self
+    {
+        return new self("The reason may not be longer than {$max} characters.", 'reason');
+    }
+
     public function report(): void
     {
         // Logged as a warning where it happens; not an application error.

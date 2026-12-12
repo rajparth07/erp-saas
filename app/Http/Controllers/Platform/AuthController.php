@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Platform;
 use App\Domain\Audit\Actions\RecordAudit;
 use App\Domain\Audit\Enums\AuditEvent;
 use App\Domain\Audit\Support\Actor;
+use App\Domain\Audit\Support\SignInIdentifier;
+use App\Domain\Audit\Support\UnauthenticatedAuditLimit;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -49,11 +51,13 @@ final class AuthController extends Controller
         if ($admin === null || ! $admin->isActive() || ! Hash::check($credentials['password'], $admin->password)) {
             RateLimiter::hit($key, 60);
 
-            app(RecordAudit::class)->handle(AuditEvent::PlatformLoginFailed, $admin, metadata: [
-                'step' => 'password',
-                'email' => Str::lower($credentials['email']),
-                'account_exists' => $admin !== null,
-            ], actor: Actor::system(), platform: true);
+            if (UnauthenticatedAuditLimit::allows('platform_login_failed', $request->ip())) {
+                app(RecordAudit::class)->handle(AuditEvent::PlatformLoginFailed, $admin, metadata: [
+                    'step' => 'password',
+                    ...SignInIdentifier::describe($credentials['email']),
+                    'account_exists' => $admin !== null,
+                ], actor: Actor::system(), platform: true);
+            }
 
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }

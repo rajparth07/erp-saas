@@ -1,5 +1,8 @@
 <?php
 
+use App\Domain\Audit\Contracts\HasStateMachine;
+use App\Domain\Audit\Contracts\StateMachineModel;
+use App\Domain\Audit\Contracts\StateMachineStatus;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Platform\Models\PlatformAdmin;
@@ -8,6 +11,7 @@ use App\Domain\Tenancy\Support\BelongsToTenant;
 use App\Domain\Tenancy\Support\GuardsTenantWrites;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\Finder\Finder;
+use Tests\Fixtures\Audit\Models\Parcel;
 
 /*
 | Tenancy guard rails (system architecture §5.2). Global models (no tenant_id) must be listed
@@ -91,6 +95,42 @@ it('uses the audit log and status history only through the Audit module', functi
         ->all();
 
     expect($offenders)->toBe([]);
+});
+
+it('never drops to the base query builder on audit queries outside the Audit module', function (): void {
+    $offenders = collect(Finder::create()->files()->name('*.php')->in([app_path(), base_path('routes')])->notPath('Domain/Audit'))
+        ->filter(fn ($file) => preg_match('/\b(AuditLog|AuditLogs|StatusTransition)\b/', $file->getContents()) === 1
+            && preg_match('/->(toBase|getQuery)\s*\(/', $file->getContents()) === 1)
+        ->map(fn ($file) => $file->getRelativePathname())
+        ->values()
+        ->all();
+
+    expect($offenders)->toBe([]);
+});
+
+it('guards every status column with HasStateMachine', function (): void {
+    $models = [...domainModels(), Parcel::class];
+    $missing = [];
+
+    foreach ($models as $model) {
+        $instance = new $model;
+
+        foreach ($instance->getCasts() as $field => $cast) {
+            if (! is_string($cast) || ! enum_exists($cast) || ! is_subclass_of($cast, StateMachineStatus::class)) {
+                continue;
+            }
+
+            $guarded = $instance instanceof StateMachineModel
+                && in_array(HasStateMachine::class, class_uses_recursive($model), true)
+                && in_array($field, $instance->stateMachineFields(), true);
+
+            if (! $guarded) {
+                $missing[] = "{$model}::{$field}";
+            }
+        }
+    }
+
+    expect($missing)->toBe([]);
 });
 
 it('keeps global domain models free of tenant_id', function (): void {

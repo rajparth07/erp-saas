@@ -4,6 +4,8 @@ namespace App\Domain\Notifications\Support;
 
 use App\Domain\Notifications\Jobs\RestoreNotificationTenant;
 use App\Domain\Notifications\Models\NotificationPreference;
+use App\Domain\Tenancy\Enums\MembershipStatus;
+use App\Domain\Tenancy\Models\TenantMembership;
 use App\Domain\Tenancy\Support\TenantContext;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -14,6 +16,8 @@ use Illuminate\Notifications\Notification;
  * Base class for notifications about a business's work (system architecture §9, §11). Queued on
  * the "notifications" queue and delivered in the business it was sent from: the in-app copy is
  * stored with that business, and the user's preferences for that business decide the channels.
+ *
+ * Only active members of the business receive it (shouldSend()).
  *
  * Subclasses give an eventKey(), the default channels, toArray() for the in-app copy and, when
  * mail is a channel, toMail().
@@ -66,6 +70,25 @@ abstract class BusinessNotification extends Notification implements ShouldQueue
         }
 
         return $channels;
+    }
+
+    /**
+     * Checked when each channel is delivered (for queued notifications, in the worker): only an
+     * active member of the business receives it. Suspended members, people who left, and anyone
+     * who was never a member get nothing, by any channel.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        $context = app(TenantContext::class);
+
+        if (! $notifiable instanceof User || $context->idOrNull() !== $this->tenantId) {
+            return false;
+        }
+
+        return TenantMembership::query()
+            ->where('user_id', $notifiable->id)
+            ->where('status', MembershipStatus::Active)
+            ->exists();
     }
 
     /**

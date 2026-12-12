@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $response_body
  * @property string|null $response_location
  * @property CarbonInterface $expires_at
+ * @property CarbonInterface $updated_at
  */
 #[Table('idempotency_keys')]
 #[DateFormat('Y-m-d H:i:s.v')]

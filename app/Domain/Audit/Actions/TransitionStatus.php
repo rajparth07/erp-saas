@@ -2,10 +2,12 @@
 
 namespace App\Domain\Audit\Actions;
 
+use App\Domain\Audit\Contracts\StateMachineModel;
 use App\Domain\Audit\Contracts\StateMachineStatus;
 use App\Domain\Audit\Enums\TransitionSource;
 use App\Domain\Audit\Events\StatusChanged;
 use App\Domain\Audit\Exceptions\IllegalStatusTransition;
+use App\Domain\Audit\Exceptions\StatusChangedOutsideStateMachine;
 use App\Domain\Audit\Models\StatusTransition;
 use App\Domain\Audit\Support\Actor;
 use App\Domain\Tenancy\Exceptions\TenantMismatch;
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\Log;
  */
 final class TransitionStatus
 {
+    public const int MAX_REASON_LENGTH = 500;
+
     public function __construct(private readonly TenantContext $context) {}
 
     /**
@@ -45,11 +49,25 @@ final class TransitionStatus
             throw TenantMismatch::onCreate(StatusTransition::class, (int) $subject->getAttribute('tenant_id'), $tenantId);
         }
 
+        if (! $subject instanceof StateMachineModel || ! in_array($field, $subject->stateMachineFields(), true)) {
+            throw StatusChangedOutsideStateMachine::unsupported($subject, $field);
+        }
+
+        // The record is reloaded under a lock; other unsaved changes on the caller's copy would
+        // be lost without notice.
+        if ($subject->isDirty()) {
+            throw StatusChangedOutsideStateMachine::unsavedChanges($subject);
+        }
+
         $actor ??= Actor::current();
         $reason = $reason !== null && trim($reason) !== '' ? trim($reason) : null;
 
+        if ($reason !== null && mb_strlen($reason) > self::MAX_REASON_LENGTH) {
+            throw IllegalStatusTransition::reasonTooLong(self::MAX_REASON_LENGTH);
+        }
+
         $transition = DB::transaction(function () use ($subject, $field, $to, $source, $reason, $metadata, $actor): StatusTransition {
-            /** @var Model $locked */
+            /** @var Model&StateMachineModel $locked */
             $locked = $subject->newQuery()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
             $current = $locked->getAttribute($field);
             $from = $current instanceof StateMachineStatus ? $current : ($current === null ? null : $to::tryFrom($current));
@@ -57,7 +75,7 @@ final class TransitionStatus
             $this->assertAllowed($subject, $field, $from, $to, $reason);
 
             $locked->setAttribute($field, $to);
-            $locked->save();
+            $locked->saveStatusTransition();
 
             $transition = StatusTransition::query()->create([
                 'subject_type' => $subject->getMorphClass(),

@@ -1,12 +1,15 @@
 <?php
 
 use App\Domain\Identity\Enums\SystemRole;
+use App\Domain\Identity\Support\MemberRoles;
+use App\Domain\Identity\Support\Roles;
 use App\Domain\Notifications\Actions\SetNotificationPreference;
 use App\Domain\Notifications\Models\BusinessDatabaseNotification;
 use App\Domain\Notifications\Support\NotificationChannel;
 use App\Domain\Tenancy\Enums\TenantStatus;
 use App\Domain\Tenancy\Exceptions\MissingTenantContext;
 use App\Domain\Tenancy\Exceptions\TenantInaccessible;
+use App\Domain\Tenancy\Models\TenantMembership;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Notification;
@@ -20,6 +23,12 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     [$this->a, $this->owner] = Tenancy::tenantWithOwner('alpha');
     [$this->b] = Tenancy::tenantWithOwner('bravo');
+
+    // The owner of alpha is also an admin of bravo: notifications go only to active members.
+    Tenancy::as($this->b, fn () => MemberRoles::set(
+        TenantMembership::factory()->for($this->owner)->create(['portal_access' => ['app']]),
+        Roles::find('business_admin') ?? throw new LogicException('role missing'),
+    ));
 });
 
 it('queues business notifications on the notifications queue', function (): void {

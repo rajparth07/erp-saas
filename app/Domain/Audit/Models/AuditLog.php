@@ -4,6 +4,7 @@ namespace App\Domain\Audit\Models;
 
 use App\Domain\Audit\Enums\ActorType;
 use App\Domain\Audit\Exceptions\AuditLogIsAppendOnly;
+use App\Domain\Audit\Support\AppendOnlyBuilder;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\DateFormat;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -38,6 +39,19 @@ class AuditLog extends Model
     public const null UPDATED_AT = null;
 
     protected $guarded = ['id'];
+
+    /**
+     * Bulk updates and deletes are refused too (AppendOnlyBuilder).
+     *
+     * @return AppendOnlyBuilder<AuditLog>
+     */
+    public function newEloquentBuilder($query): AppendOnlyBuilder
+    {
+        /** @var AppendOnlyBuilder<AuditLog> $builder */
+        $builder = new AppendOnlyBuilder($query);
+
+        return $builder;
+    }
 
     protected static function booted(): void
     {

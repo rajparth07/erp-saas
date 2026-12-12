@@ -16,6 +16,16 @@ All notable changes to this project are documented here. Format based on [Keep a
 - Activity page (`/app/{tenant}/activity`, new permission `audit.view` for Business Owner and Business Admin): read-only, newest first, filter by event. An additive data migration grants `audit.view` to the Owner and Admin roles of existing businesses.
 - Tests: audit log, redaction, authentication events, request IDs, state machine (including a multi-process concurrency test), idempotency, attachments, notifications, Activity page; new routes in the isolation harness; architecture rule for the Audit module; schema conventions updated for `audit_logs`.
 
+### Fixed — 2026-12-12 — Milestone 2.4 pre-merge review
+
+- **H1:** people who weren't signed in could add unlimited rows to the permanent audit log (failed sign-ins with changing emails, unthrottled invitation-link lookups), and a non-email identifier (possibly a password) was stored as typed. Failed sign-in and lockout entries are now capped per IP address, a lockout is recorded once per identifier and IP per minute, non-email identifiers are stored only as a keyed hash, anonymous bypass entries are recorded once per reason and IP per hour, and the invitation link is rate-limited.
+- **M1:** bulk updates and deletes of `audit_logs` and `status_transitions` were possible through the query builder. Refused now (`AppendOnlyBuilder`), with an architecture rule against the base query builder on audit queries.
+- **M2:** a status column could be changed with a plain save, without history. `HasStateMachine` refuses that; an architecture test requires it on every state-machine column.
+- **M3:** business notifications reached suspended members and non-members, including by email. Only active members of the business receive them.
+- **M4:** idempotency stored temporary outcomes (password-confirmation redirects, 403, 429, validation failures), blocking the retry for 24 hours, and a key left "processing" by a crashed request blocked it too. Only final outcomes are stored, abandoned keys can be taken over after 5 minutes, and stored redirects replay as redirects.
+- **M5:** `TransitionStatus` silently discarded other unsaved changes on the record. It refuses such a record now.
+- Low: reasons over 500 characters gave a database error (now a validation error); redaction matched parts of words (`passport`, `bypass`) and missed `pin`, account numbers, session IDs and bearer tokens (now whole-word matching with those added).
+
 ### Changed — 2026-12-12 — Milestone 2.4
 
 - The sign-in rate limiter records a lockout in the audit log before returning the usual 429.

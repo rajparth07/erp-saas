@@ -5,6 +5,8 @@ namespace App\Domain\Audit\Listeners;
 use App\Domain\Audit\Actions\RecordAudit;
 use App\Domain\Audit\Enums\AuditEvent;
 use App\Domain\Audit\Support\Actor;
+use App\Domain\Audit\Support\SignInIdentifier;
+use App\Domain\Audit\Support\UnauthenticatedAuditLimit;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
@@ -13,7 +15,6 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Events\Dispatcher;
-use Illuminate\Support\Str;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
@@ -43,16 +44,22 @@ final class RecordAuthenticationEvents
 
     public function failed(Failed $event): void
     {
-        $email = is_string($event->credentials['email'] ?? null) ? Str::lower($event->credentials['email']) : null;
+        if (! UnauthenticatedAuditLimit::allows('login_failed', request()->ip())) {
+            return;
+        }
+
+        $identifier = SignInIdentifier::describe($event->credentials['email'] ?? null);
         // Fortify reports a wrong password without the user; look the account up by email so the
         // entry says whose account was tried.
-        $user = $event->user ?? ($email !== null && $event->guard !== 'platform' ? User::query()->where('email', $email)->first() : null);
+        $user = $event->user ?? ($identifier['email'] !== null && $event->guard !== 'platform'
+            ? User::query()->where('email', $identifier['email'])->first()
+            : null);
         [$audited] = $this->identify($user);
 
         $this->audit->handle(
             $event->guard === 'platform' ? AuditEvent::PlatformLoginFailed : AuditEvent::LoginFailed,
             $audited,
-            metadata: ['guard' => $event->guard, 'email' => $email, 'account_exists' => $audited !== null],
+            metadata: ['guard' => $event->guard, ...$identifier, 'account_exists' => $audited !== null],
             actor: Actor::system(),
             platform: true,
         );
@@ -64,13 +71,22 @@ final class RecordAuthenticationEvents
     }
 
     /**
-     * Also called by the sign-in rate limiter when it refuses a request.
+     * Also called by the sign-in rate limiter for every request it refuses. One entry per
+     * identifier and IP address per minute: the limiter refuses each further attempt too.
      */
     public function recordLockout(mixed $email): void
     {
+        $identifier = SignInIdentifier::describe($email);
+        $ip = request()->ip();
+
+        if (! UnauthenticatedAuditLimit::firstWithin('lockout|'.json_encode($identifier).'|'.$ip, 60)
+            || ! UnauthenticatedAuditLimit::allows('lockout', $ip)) {
+            return;
+        }
+
         $this->audit->handle(
             AuditEvent::Lockout,
-            metadata: ['email' => is_string($email) ? Str::lower($email) : null],
+            metadata: $identifier,
             actor: Actor::system(),
             platform: true,
         );

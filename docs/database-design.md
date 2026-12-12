@@ -601,7 +601,8 @@ audit_logs [AO]           -- implemented in 2.4
   ip_address VARCHAR(45) NULL, user_agent VARCHAR(255) NULL, request_id VARCHAR(128) NULL, created_at DATETIME(3)
   UQ(tenant_id, id), IX(tenant_id, auditable_type, auditable_id), IX(tenant_id, event, created_at), IX(tenant_id, created_at)
   -- the only tenant_id that may be NULL (documented exception in SchemaConventionsTest); no updated_at;
-  -- written only by RecordAudit; kept indefinitely for now (archiving later)
+  -- written only by RecordAudit; kept indefinitely for now (archiving later); bulk changes refused by the
+  -- application (AppendOnlyBuilder); database-level enforcement (triggers/privileges) still an open decision
 
 status_transitions [T][AO]  -- implemented in 2.4
   subject_type VARCHAR(96), subject_id, field VARCHAR(32), from_status VARCHAR(32) NULL, to_status VARCHAR(32),
