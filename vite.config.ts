@@ -3,7 +3,6 @@ import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
@@ -22,11 +21,6 @@ export default defineConfig({
                   laravel({
                       input: ['resources/css/app.css', 'resources/js/app.tsx'],
                       refresh: true,
-                      fonts: [
-                          bunny('Instrument Sans', {
-                              weights: [400, 500, 600],
-                          }),
-                      ],
                   }),
               ]),
         inertia(),
@@ -106,6 +100,7 @@ export default defineConfig({
             'resources/js/actions/**',
             'resources/js/routes/**',
             'resources/js/wayfinder/**',
+            'resources/js/types/generated/**',
             'public/**',
             'bootstrap/ssr/**',
         ],

@@ -2,7 +2,7 @@
 
 A multi-tenant ERP for e-commerce brands — initially fashion and apparel — covering Shopify order sync, automatic daily manufacturing sheets, production tracking, inventory, shipping (Blue Dart first), payments and reconciliation (Razorpay first), RTO, returns and refunds, and business analytics.
 
-> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Code is in the private GitHub repository `rajparth07/erp-saas` (first commit 2026-12-11). CI runs on every push and pull request. Milestone 2.2 (tenancy core) is merged; milestone 2.3 (identity, RBAC and portals) is merged; milestone 2.4 (audit and status infrastructure) is in review.**
+> **Current stage: Phase 2 – Project Foundation. Milestone 2.1 (application skeleton) is complete. Architecture revision 2 was approved on 2026-12-10. Code is in the private GitHub repository `rajparth07/erp-saas` (first commit 2026-12-11). CI runs on every push and pull request. Milestone 2.2 (tenancy core) is merged; milestone 2.3 (identity, RBAC and portals) is merged; milestone 2.4 (audit and status infrastructure) is merged; milestone 2.5 (app shell and design system) is in progress.**
 > The Laravel 13 + React starter kit is running in Docker. No ERP business modules exist yet. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
 ## Documentation
@@ -92,6 +92,7 @@ Then open http://localhost:8080 for the app and http://localhost:8025 for Mailpi
 | TypeScript check                                      | `docker compose exec app npm run types:check`                                                                                                                         |
 | Sample businesses (local only)                        | `docker compose exec app php artisan db:seed` (adds Demo Apparel and Sample Threads; skips existing ones)                                                             |
 | Default roles for existing businesses                 | `docker compose exec app php artisan identity:seed-default-roles` (additive; never removes or changes roles)                                                          |
+| Regenerate TypeScript enums from PHP enums            | `docker compose exec app php artisan enums:typescript` (`--check` to verify only; the test suite runs the check)                                                      |
 | Delete expired idempotency keys (scheduled daily)     | `docker compose exec app php artisan idempotency:prune`                                                                                                               |
 | Create a platform admin                               | `docker compose exec app php artisan platform:create-admin you@example.com --name="Your Name"` (prompts for the password; prints the 2FA key and recovery codes once) |
 | Debug with Xdebug                                     | set `XDEBUG_MODE=debug` in `.env`, then `docker compose up -d app`                                                                                                    |

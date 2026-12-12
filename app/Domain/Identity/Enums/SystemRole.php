@@ -4,12 +4,15 @@ namespace App\Domain\Identity\Enums;
 
 use App\Domain\Identity\Support\PermissionCatalogue;
 use App\Domain\Tenancy\Enums\Portal;
+use App\Support\Enums\ExportToTypeScript;
+use App\Support\Enums\HasLabel;
 
 /**
  * The default roles seeded for every business (system architecture §6.2). The role's `name` in
  * the roles table is the case value; businesses can't rename or delete these in 2.3.
  */
-enum SystemRole: string
+#[ExportToTypeScript]
+enum SystemRole: string implements HasLabel
 {
     case BusinessOwner = 'business_owner';
     case BusinessAdmin = 'business_admin';

@@ -4,6 +4,32 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — 2026-12-12 — Milestone 2.5: app shell and design system
+
+- Four separate layouts — Owner/Admin, Manufacturer, Warehouse/Dispatch and Platform Admin — plus an account layout, each with a collapsible sidebar and top bar; navigation still comes from the server per portal and permission.
+- Business and portal switcher, loaded on demand from `GET /businesses/switcher` (own active memberships only; one audited bypass per load; rate-limited).
+- Command palette (⌘K / Ctrl+K) for pages, switching business or portal, theme, settings and sign-out.
+- Notification bell and list in all three business portals (list, mark read, mark all read); notifications now store one fixed format (`NotificationMessage`: title, body, path), and links open only inside the current business.
+- Design-system components: `PageHeader`, `DataTable`, `FilterBar`, `StatCard`, `StatusBadge`, `EmptyState`, `ErrorState`, `ConfirmDialog`, skeleton states. The Activity, Team, Roles, Security and Businesses pages use them; Team uses confirmation dialogs instead of browser prompts.
+- `php artisan enums:typescript`: an in-house PHP enum → TypeScript generator (labels and badge tones), with an up-to-date check in the test suite.
+- Dashboards with live figures only (Owner/Admin team and activity, platform businesses by status).
+- Theme: zinc neutrals with an indigo accent, light and dark tokens, badge tone tokens, bundled Inter font (`@fontsource-variable/inter`); command palette uses `cmdk`.
+- Temporary branding: app name from configuration and a monogram; new favicon and touch icon.
+- Tests: Pest for shells, dashboards, switcher, notification lists and links, enum generation; Vitest for DataTable, StatusBadge, StatCard, empty/error states, ConfirmDialog, command palette, switcher and bell.
+
+### Changed — 2026-12-12 — Milestone 2.5
+
+- Removed the starter kit's layouts, sidebar, header, Laravel logo, `favicon.ico` and its font CDN.
+- `BusinessNotification` subclasses implement `toMessage()` instead of `toArray()`.
+
+### Fixed — 2026-12-12 — Milestone 2.5
+
+- The new notification link check used a regular-expression delimiter that also appeared in the pattern; caught by the new tests before any use.
+
+### Merged — 2026-12-12 — Milestone 2.4: audit and status infrastructure
+
+- [PR #9](https://github.com/rajparth07/erp-saas/pull/9) merged into `main` (merge commit `58e11b1`), including the fixes from both pre-merge reviews.
+
 ### Added — 2026-12-12 — Milestone 2.4: audit and status infrastructure
 
 - Tables: `audit_logs` (append-only; `tenant_id` NULL for platform events), `status_transitions` (append-only), `idempotency_keys`, `attachments`, `notifications` (Laravel's, with `tenant_id`) and `notification_preferences`.

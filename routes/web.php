@@ -10,6 +10,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Landing page after sign-in (Fortify home): the user's business, or a list to choose from.
     Route::get('businesses', [BusinessesController::class, 'index'])->name('businesses.index');
     Route::redirect('dashboard', '/businesses')->name('dashboard');
+    // Business switcher data, fetched when the switcher is opened.
+    Route::get('businesses/switcher', [BusinessesController::class, 'switcher'])->middleware('throttle:60,1')->name('businesses.switcher');
 });
 
 // Emailed invitation links (signature checked in the controller, which shows an expired state).

@@ -4,11 +4,12 @@ namespace Tests\Fixtures\Audit\Notifications;
 
 use App\Domain\Notifications\Support\BusinessNotification;
 use App\Domain\Notifications\Support\NotificationChannel;
+use App\Domain\Notifications\Support\NotificationMessage;
 use Illuminate\Notifications\Messages\MailMessage;
 
 final class ParcelDelayed extends BusinessNotification
 {
-    public function __construct(public readonly string $reference)
+    public function __construct(public readonly string $reference, public readonly ?string $path = null)
     {
         parent::__construct();
     }
@@ -23,12 +24,13 @@ final class ParcelDelayed extends BusinessNotification
         return [NotificationChannel::Database, NotificationChannel::Mail];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    public function toArray(object $notifiable): array
+    public function toMessage(object $notifiable): NotificationMessage
     {
-        return ['reference' => $this->reference];
+        return new NotificationMessage(
+            title: "Parcel {$this->reference} is delayed",
+            body: 'A parcel is running late.',
+            path: $this->path,
+        );
     }
 
     public function toMail(object $notifiable): MailMessage

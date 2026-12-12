@@ -71,11 +71,7 @@ final class TeamController extends Controller
                     'manufacturer_allowed' => AccessRules::staffOnlyPermissionsOf($role) === [],
                     'default_portals' => array_map(fn (Portal $p) => $p->value, $role->systemRole()?->defaultPortals() ?? [Portal::App]),
                 ])->values(),
-            'portals' => array_map(fn (Portal $p) => ['value' => $p->value, 'label' => match ($p) {
-                Portal::App => 'Owner/Admin',
-                Portal::Manufacturer => 'Manufacturer',
-                Portal::Warehouse => 'Warehouse/Dispatch',
-            }], Portal::cases()),
+            'portals' => array_map(fn (Portal $p) => ['value' => $p->value, 'label' => $p->label()], Portal::cases()),
             'can' => [
                 'invite' => Gate::allows('create', Invitation::class),
                 'manage' => $canManage,

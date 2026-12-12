@@ -1,13 +1,18 @@
 import { Form, Head, router, usePage } from '@inertiajs/react';
+import { MailPlus } from 'lucide-react';
 import { useState } from 'react';
-import Heading from '@/components/heading';
+import { ConfirmDialog } from '@/components/app/confirm-dialog';
+import { EmptyState } from '@/components/app/empty-state';
+import { PageBody, PageHeader } from '@/components/app/page-header';
+import { StatusBadge } from '@/components/app/status-badge';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { PortalProps } from '@/types';
+import { PortalLabels } from '@/types/generated/enums';
+import type { MembershipStatus, Portal } from '@/types/generated/enums';
 
 type RoleOption = {
     name: string;
@@ -20,7 +25,7 @@ type Member = {
     id: number;
     name: string | null;
     email: string | null;
-    status: 'active' | 'invited' | 'suspended';
+    status: MembershipStatus;
     role: { name: string; label: string } | null;
     portal_access: string[];
     joined_at: string | null;
@@ -131,6 +136,22 @@ function MemberRow({
         member.role?.name ?? props.roles[0]?.name ?? '',
     );
     const [access, setAccess] = useState(member.portal_access);
+    const [confirming, setConfirming] = useState(false);
+    const [processing, setProcessing] = useState(false);
+
+    const suspend = () =>
+        router.post(
+            `${base}/team/members/${member.id}/suspend`,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => {
+                    setProcessing(false);
+                    setConfirming(false);
+                },
+            },
+        );
 
     return (
         <li className="p-4">
@@ -147,13 +168,16 @@ function MemberRow({
                     <p className="truncate text-sm text-muted-foreground">
                         {member.email}
                     </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                        {member.portal_access
+                            .map((p) => PortalLabels[p as Portal] ?? p)
+                            .join(' · ')}
+                    </p>
                 </div>
                 <Badge variant="secondary">
                     {member.role?.label ?? 'No role'}
                 </Badge>
-                {member.status !== 'active' && (
-                    <Badge variant="destructive">{member.status}</Badge>
-                )}
+                <StatusBadge enum="MembershipStatus" value={member.status} />
                 {member.manageable && (
                     <div className="flex gap-2">
                         <Button
@@ -167,14 +191,7 @@ function MemberRow({
                             <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() =>
-                                    confirm(`Suspend ${member.email}?`) &&
-                                    router.post(
-                                        `${base}/team/members/${member.id}/suspend`,
-                                        {},
-                                        { preserveScroll: true },
-                                    )
-                                }
+                                onClick={() => setConfirming(true)}
                             >
                                 Suspend
                             </Button>
@@ -196,6 +213,16 @@ function MemberRow({
                     </div>
                 )}
             </div>
+            <ConfirmDialog
+                open={confirming}
+                onOpenChange={setConfirming}
+                title={`Suspend ${member.name ?? member.email ?? 'this member'}?`}
+                description="They will be signed out of this business and can't use any of its portals until reactivated. Their history is kept."
+                confirmLabel="Suspend"
+                destructive
+                processing={processing}
+                onConfirm={suspend}
+            />
             {editing && (
                 <Form
                     action={`${base}/team/members/${member.id}`}
@@ -229,9 +256,68 @@ function MemberRow({
     );
 }
 
+function InvitationRow({
+    invitation,
+    canRevoke,
+    base,
+}: {
+    invitation: Invitation;
+    canRevoke: boolean;
+    base: string;
+}) {
+    const [confirming, setConfirming] = useState(false);
+    const [processing, setProcessing] = useState(false);
+
+    return (
+        <li className="flex flex-wrap items-center gap-3 p-4">
+            <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{invitation.email}</p>
+                <p className="text-sm text-muted-foreground">
+                    {invitation.role} · expires{' '}
+                    {new Date(invitation.expires_at).toLocaleDateString()}
+                </p>
+            </div>
+            <StatusBadge enum="MembershipStatus" value="invited" />
+            {canRevoke && (
+                <>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setConfirming(true)}
+                    >
+                        Revoke
+                    </Button>
+                    <ConfirmDialog
+                        open={confirming}
+                        onOpenChange={setConfirming}
+                        title={`Revoke the invitation to ${invitation.email}?`}
+                        description="The invitation link stops working. You can invite them again later."
+                        confirmLabel="Revoke invitation"
+                        destructive
+                        processing={processing}
+                        onConfirm={() =>
+                            router.delete(
+                                `${base}/team/invitations/${invitation.id}`,
+                                {
+                                    preserveScroll: true,
+                                    onStart: () => setProcessing(true),
+                                    onFinish: () => {
+                                        setProcessing(false);
+                                        setConfirming(false);
+                                    },
+                                },
+                            )
+                        }
+                    />
+                </>
+            )}
+        </li>
+    );
+}
+
 export default function Team(props: Props) {
-    const { portal } = usePage<{ portal: PortalProps }>().props;
-    const base = `/app/${portal?.business.slug}`;
+    const { portal } = usePage().props;
+    const base = `/app/${portal?.business.slug ?? ''}`;
     const firstRole =
         props.roles.find((r) => r.name !== 'business_owner') ?? props.roles[0];
     const [role, setRole] = useState(firstRole?.name ?? '');
@@ -251,15 +337,18 @@ export default function Team(props: Props) {
     return (
         <>
             <Head title="Team" />
-            <div className="flex flex-1 flex-col gap-8 p-4 md:p-6">
-                <Heading
+            <PageBody>
+                <PageHeader
                     title="Team"
-                    description="Who can use this business, with which role and in which portals"
+                    description="Who can use this business, with which role and in which portals."
                 />
 
                 {props.can.invite && (
-                    <section className="max-w-md rounded-xl border p-4">
-                        <h2 className="mb-4 font-medium">Invite someone</h2>
+                    <section className="max-w-md rounded-xl border bg-card p-5">
+                        <h2 className="mb-4 flex items-center gap-2 font-medium">
+                            <MailPlus aria-hidden className="size-4" />
+                            Invite someone
+                        </h2>
                         <Form
                             action={`${base}/team/invitations`}
                             method="post"
@@ -316,48 +405,32 @@ export default function Team(props: Props) {
                     </ul>
                 </section>
 
-                {props.invitations.length > 0 && (
-                    <section>
-                        <h2 className="mb-2 font-medium">
-                            Pending invitations
-                        </h2>
+                <section>
+                    <h2 className="mb-2 font-medium">Pending invitations</h2>
+                    {props.invitations.length === 0 ? (
+                        <EmptyState
+                            icon={MailPlus}
+                            title="No pending invitations"
+                            description={
+                                props.can.invite
+                                    ? 'Invite someone with the form above.'
+                                    : undefined
+                            }
+                        />
+                    ) : (
                         <ul className="divide-y rounded-xl border">
                             {props.invitations.map((invitation) => (
-                                <li
+                                <InvitationRow
                                     key={invitation.id}
-                                    className="flex flex-wrap items-center gap-3 p-4"
-                                >
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate font-medium">
-                                            {invitation.email}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            {invitation.role} · expires{' '}
-                                            {new Date(
-                                                invitation.expires_at,
-                                            ).toLocaleDateString()}
-                                        </p>
-                                    </div>
-                                    {props.can.invite && (
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() =>
-                                                router.delete(
-                                                    `${base}/team/invitations/${invitation.id}`,
-                                                    { preserveScroll: true },
-                                                )
-                                            }
-                                        >
-                                            Revoke
-                                        </Button>
-                                    )}
-                                </li>
+                                    invitation={invitation}
+                                    canRevoke={props.can.invite}
+                                    base={base}
+                                />
                             ))}
                         </ul>
-                    </section>
-                )}
-            </div>
+                    )}
+                </section>
+            </PageBody>
         </>
     );
 }

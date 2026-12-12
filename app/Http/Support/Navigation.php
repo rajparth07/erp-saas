@@ -51,12 +51,42 @@ final class Navigation
      */
     public static function entryUrl(Tenant $tenant, TenantMembership $membership): string
     {
-        $route = match (true) {
-            $membership->canUsePortal(Portal::App) => 'app.dashboard',
-            $membership->canUsePortal(Portal::Warehouse) => 'warehouse.dashboard',
-            default => 'portal.dashboard',
+        $portal = match (true) {
+            $membership->canUsePortal(Portal::App) => Portal::App,
+            $membership->canUsePortal(Portal::Warehouse) => Portal::Warehouse,
+            default => Portal::Manufacturer,
         };
 
-        return route($route, ['tenant' => $tenant->slug], absolute: false);
+        return route($portal->homeRoute(), ['tenant' => $tenant->slug], absolute: false);
+    }
+
+    /**
+     * The portals a member may open in a business, with their home pages (business switcher).
+     *
+     * @return list<array{key: string, label: string, url: string}>
+     */
+    public static function portals(Tenant $tenant, TenantMembership $membership): array
+    {
+        $portals = array_filter(Portal::cases(), fn (Portal $portal) => $membership->canUsePortal($portal));
+
+        return array_values(array_map(fn (Portal $portal) => [
+            'key' => $portal->value,
+            'label' => $portal->label(),
+            'url' => route($portal->homeRoute(), ['tenant' => $tenant->slug], absolute: false),
+        ], $portals));
+    }
+
+    /**
+     * Navigation of the internal platform admin interface: running the SaaS platform itself
+     * (businesses, plans, subscriptions, integration health), never a business's daily work.
+     * Items arrive with their milestones.
+     *
+     * @return list<array{title: string, href: string, icon: string}>
+     */
+    public static function platform(): array
+    {
+        return [
+            ['title' => 'Overview', 'href' => route('platform.dashboard', absolute: false), 'icon' => 'dashboard'],
+        ];
     }
 }
