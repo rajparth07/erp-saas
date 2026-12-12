@@ -27,6 +27,7 @@ final class PermissionCatalogue
         'settings.manage' => ['label' => 'Manage business settings', 'group' => 'Team & settings', 'staff_only' => true],
         'billing.manage' => ['label' => 'Manage subscription and billing', 'group' => 'Team & settings', 'staff_only' => true],
         'integrations.manage' => ['label' => 'Manage integrations and credentials', 'group' => 'Team & settings', 'staff_only' => true],
+        'audit.view' => ['label' => 'View the activity log', 'group' => 'Team & settings', 'staff_only' => true],
 
         // Orders, customers, catalog
         'orders.view' => ['label' => 'View orders', 'group' => 'Orders & customers', 'staff_only' => false],

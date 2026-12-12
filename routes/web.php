@@ -13,7 +13,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 // Emailed invitation links (signature checked in the controller, which shows an expired state).
-Route::get('invitations/{token}', [InvitationResponseController::class, 'show'])->name('invitations.show');
+Route::get('invitations/{token}', [InvitationResponseController::class, 'show'])->middleware('throttle:30,1')->name('invitations.show');
 Route::post('invitations/{token}/accept', [InvitationResponseController::class, 'accept'])->middleware(['auth', 'verified', 'throttle:10,1'])->name('invitations.accept');
 Route::post('invitations/{token}/register', [InvitationResponseController::class, 'register'])->middleware(['guest', 'throttle:6,1'])->name('invitations.register');
 

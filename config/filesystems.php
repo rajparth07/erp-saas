@@ -38,6 +38,18 @@ return [
             'report' => false,
         ],
 
+        // Business files (attachments, system architecture §10): private. Downloads use signed
+        // URLs that expire within minutes. Production sets ATTACHMENTS_DISK=s3 (a private bucket).
+        'attachments' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/attachments'),
+            'url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/files',
+            'visibility' => 'private',
+            'serve' => true,
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

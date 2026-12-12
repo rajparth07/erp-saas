@@ -2,6 +2,9 @@
 
 namespace App\Domain\Platform\Console;
 
+use App\Domain\Audit\Actions\RecordAudit;
+use App\Domain\Audit\Enums\AuditEvent;
+use App\Domain\Audit\Support\Actor;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Platform\Support\RecoveryCodes;
 use Illuminate\Console\Command;
@@ -20,7 +23,7 @@ final class CreatePlatformAdminCommand extends Command
 
     protected $description = 'Create a platform admin with mandatory two-factor authentication';
 
-    public function handle(TwoFactorAuthenticationProvider $twoFactor): int
+    public function handle(TwoFactorAuthenticationProvider $twoFactor, RecordAudit $audit): int
     {
         $email = strtolower((string) $this->argument('email'));
         $name = (string) ($this->option('name') ?: $this->ask('Name'));
@@ -47,13 +50,15 @@ final class CreatePlatformAdminCommand extends Command
         $secret = $twoFactor->generateSecretKey();
         $codes = RecoveryCodes::generate();
 
-        PlatformAdmin::query()->create([
+        $admin = PlatformAdmin::query()->create([
             'name' => $name,
             'email' => $email,
             'password' => $password,
             'two_factor_secret' => $secret,
             'two_factor_recovery_codes' => $codes,
         ]);
+
+        $audit->handle(AuditEvent::PlatformAdminCreated, $admin, new: ['name' => $name, 'email' => $email], metadata: ['via' => 'console'], actor: Actor::system(), platform: true);
 
         $this->info("Platform admin {$email} created.");
         $this->newLine();

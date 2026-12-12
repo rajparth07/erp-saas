@@ -51,7 +51,7 @@ it('lets a member of the business use every registered route', function (): void
     foreach (TenantRoutes::all() as $route) {
         $actor = actorFor($route['as']);
         $record = $route['make'] ? Tenancy::as($this->a, $route['make']) : null;
-        $uri = str_replace(['{tenant}', '{record}'], ['alpha', (string) $record?->getKey()], $route['uri']);
+        $uri = str_replace(['{tenant}', '{record}'], ['alpha', (string) $record?->getRouteKey()], $route['uri']);
 
         foreach ($route['methods'] as $method) {
             $status = $this->actingAs($actor)->json($method, $uri)->status();
@@ -70,7 +70,7 @@ it('returns 404 for another business\'s record on every registered route and met
 
         $actor = actorFor($route['as']);
         $foreign = Tenancy::as($this->b, $route['make']);
-        $uri = str_replace(['{tenant}', '{record}'], ['alpha', (string) $foreign->getKey()], $route['uri']);
+        $uri = str_replace(['{tenant}', '{record}'], ['alpha', (string) $foreign->getRouteKey()], $route['uri']);
 
         foreach ($route['methods'] as $method) {
             $this->actingAs($actor)->json($method, $uri)->assertNotFound();
@@ -82,7 +82,7 @@ it('returns 404 when a member uses another business\'s slug', function (): void 
     foreach (TenantRoutes::all() as $route) {
         $actor = actorFor($route['as']);
         $foreign = $route['make'] ? Tenancy::as($this->b, $route['make']) : null;
-        $uri = str_replace(['{tenant}', '{record}'], ['bravo', (string) $foreign?->getKey()], $route['uri']);
+        $uri = str_replace(['{tenant}', '{record}'], ['bravo', (string) $foreign?->getRouteKey()], $route['uri']);
 
         foreach ($route['methods'] as $method) {
             $this->actingAs($actor)->json($method, $uri)->assertNotFound();

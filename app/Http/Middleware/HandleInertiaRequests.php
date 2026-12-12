@@ -53,7 +53,7 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * @return array{key: string, business: array{name: string, slug: string}, navigation: list<array{title: string, href: string, icon: string}>}|null
+     * @return array{key: string, business: array{name: string, slug: string}, navigation: list<array{title: string, href: string, icon: string}>, notifications: array{unread: int}}|null
      */
     private function portal(Request $request): ?array
     {
@@ -71,6 +71,7 @@ class HandleInertiaRequests extends Middleware
             'key' => $portal->value,
             'business' => ['name' => $tenant->name, 'slug' => $tenant->slug],
             'navigation' => Navigation::for($portal, $tenant, $user),
+            'notifications' => ['unread' => $user->unreadNotifications()->count()],
         ];
     }
 }

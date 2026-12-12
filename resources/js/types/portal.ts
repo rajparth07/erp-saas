@@ -12,4 +12,6 @@ export type PortalProps = {
     key: PortalKey;
     business: { name: string; slug: string };
     navigation: PortalNavItem[];
+    /** Unread in-app notifications of the user in this business. */
+    notifications: { unread: number };
 } | null;

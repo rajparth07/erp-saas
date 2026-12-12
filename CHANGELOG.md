@@ -4,6 +4,39 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — 2026-12-12 — Milestone 2.4: audit and status infrastructure
+
+- Tables: `audit_logs` (append-only; `tenant_id` NULL for platform events), `status_transitions` (append-only), `idempotency_keys`, `attachments`, `notifications` (Laravel's, with `tenant_id`) and `notification_preferences`.
+- Request IDs: `AssignRequestId` keeps a valid incoming `X-Request-Id` or generates one, returns it on every response, and adds it to logs, queued jobs, audit entries and status history.
+- `app/Domain/Audit`: `RecordAudit` (actor, IP address, user agent, request ID; secrets and hidden fields redacted), append-only `AuditLog`, `AuditLogs::forCurrentBusiness()`. Recorded: sign-in success, failure (unknown emails included), refusal, lockout and sign-out; password reset and change; 2FA on/off, rejected codes, used recovery codes; invitations sent, revoked, accepted; member access changes, suspension, reactivation; business security settings; platform admin sign-in, failures, sign-out and creation; every `TenantContext::bypass()` (replaces the log line).
+- State machines: `StateMachineStatus` contract and `HasTransitions` trait (transition map, terminal statuses, required reasons); `TransitionStatus` (row lock, validation against the stored status, history row, `StatusChanged` after commit; illegal moves refused and logged).
+- `app/Domain/Idempotency`: `idempotent` middleware on all portal routes (replay, 422 on a different request, 409 while running, 24-hour keys, keys released on errors) and the daily `idempotency:prune` command.
+- `app/Domain/Attachments`: `StoreAttachment` (category allow-lists, content-type detection, size limit, random names under `tenants/{ulid}/…`, SHA-256), `AttachmentPolicy`, 5-minute signed download links, private `attachments` disk (S3 in production via `ATTACHMENTS_DISK`).
+- `app/Domain/Notifications`: `BusinessNotification` base (`notifications` queue, delivered as its business, database and mail channels), preferences, tenant-filtered `User::notifications()`, unread count shared with portal pages, mark-read routes.
+- Activity page (`/app/{tenant}/activity`, new permission `audit.view` for Business Owner and Business Admin): read-only, newest first, filter by event. An additive data migration grants `audit.view` to the Owner and Admin roles of existing businesses.
+- Tests: audit log, redaction, authentication events, request IDs, state machine (including a multi-process concurrency test), idempotency, attachments, notifications, Activity page; new routes in the isolation harness; architecture rule for the Audit module; schema conventions updated for `audit_logs`.
+
+### Fixed — 2026-12-12 — Milestone 2.4 pre-merge review
+
+- **H1:** people who weren't signed in could add unlimited rows to the permanent audit log (failed sign-ins with changing emails, unthrottled invitation-link lookups), and a non-email identifier (possibly a password) was stored as typed. Failed sign-in and lockout entries are now capped per IP address, a lockout is recorded once per identifier and IP per minute, non-email identifiers are stored only as a keyed hash, anonymous bypass entries are recorded once per reason and IP per hour, and the invitation link is rate-limited.
+- **M1:** bulk updates and deletes of `audit_logs` and `status_transitions` were possible through the query builder. Refused now (`AppendOnlyBuilder`), with an architecture rule against the base query builder on audit queries.
+- **M2:** a status column could be changed with a plain save, without history. `HasStateMachine` refuses that; an architecture test requires it on every state-machine column.
+- **M3:** business notifications reached suspended members and non-members, including by email. Only active members of the business receive them.
+- **M4:** idempotency stored temporary outcomes (password-confirmation redirects, 403, 429, validation failures), blocking the retry for 24 hours, and a key left "processing" by a crashed request blocked it too. Only final outcomes are stored, abandoned keys can be taken over after 5 minutes, and stored redirects replay as redirects.
+- **M5:** `TransitionStatus` silently discarded other unsaved changes on the record. It refuses such a record now.
+- Final review: a successful request that directly followed a failed form wasn't stored, because validation errors left over from the previous request were read as its own, so a retry with the same key ran the action again. Only errors flashed by the current request count now. The docs no longer claim the status guard stops `saveQuietly()`, `withoutEvents()`, bulk updates or raw SQL, and they list the limits of application-level append-only protection.
+- Low: reasons over 500 characters gave a database error (now a validation error); redaction matched parts of words (`passport`, `bypass`) and missed `pin`, account numbers, session IDs and bearer tokens (now whole-word matching with those added).
+
+### Changed — 2026-12-12 — Milestone 2.4
+
+- The sign-in rate limiter records a lockout in the audit log before returning the usual 429.
+- The isolation harness builds record URLs with the model's route key (attachments are addressed by ULID).
+- Membership policy gains `view` (`team.view`), used by attachments on member records.
+
+### Merged — 2026-12-11 — Milestone 2.3 review follow-ups
+
+- [PR #8](https://github.com/rajparth07/erp-saas/pull/8) merged into `main` as `1b95b39` (M1–M6).
+
 ### Merged — 2026-12-11 — Milestone 2.3: identity, RBAC and portals
 
 - [PR #7](https://github.com/rajparth07/erp-saas/pull/7) merged into `main` as `c8f21d9` after CI passed and an independent pre-merge review (critical finding C1 and high findings H1–H3 fixed in the PR).

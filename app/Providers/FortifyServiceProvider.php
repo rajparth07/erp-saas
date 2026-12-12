@@ -4,8 +4,13 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Domain\Audit\Actions\RecordAudit;
+use App\Domain\Audit\Enums\AuditEvent;
+use App\Domain\Audit\Listeners\RecordAuthenticationEvents;
+use App\Domain\Audit\Support\Actor;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -56,6 +61,8 @@ class FortifyServiceProvider extends ServiceProvider
             }
 
             if (! $user->isActive()) {
+                app(RecordAudit::class)->handle(AuditEvent::LoginRefused, $user, metadata: ['reason' => 'account_'.$user->status], actor: Actor::system(), platform: true);
+
                 throw ValidationException::withMessages([Fortify::username() => 'This account is disabled.']);
             }
 
@@ -108,7 +115,12 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            return Limit::perMinute(5)->by($throttleKey)->response(function (Request $request, array $headers) {
+                app(RecordAuthenticationEvents::class)->recordLockout($request->input(Fortify::username()));
+
+                // The same 429 the limiter would give without a callback.
+                throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
+            });
         });
 
         RateLimiter::for('passkeys', function (Request $request) {

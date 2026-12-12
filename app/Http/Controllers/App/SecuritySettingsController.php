@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Domain\Audit\Actions\RecordAudit;
+use App\Domain\Audit\Enums\AuditEvent;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -26,7 +28,7 @@ final class SecuritySettingsController extends Controller
         ]);
     }
 
-    public function update(Request $request, Tenant $tenant): RedirectResponse
+    public function update(Request $request, Tenant $tenant, RecordAudit $audit): RedirectResponse
     {
         Gate::authorize('manageSettings', $tenant);
 
@@ -42,9 +44,14 @@ final class SecuritySettingsController extends Controller
         }
 
         $settings = $tenant->settings;
+        $before = (bool) ($settings['security']['require_two_factor'] ?? false);
         $settings['security']['require_two_factor'] = (bool) $require;
         $tenant->settings = $settings;
         $tenant->save();
+
+        if ($before !== (bool) $require) {
+            $audit->handle(AuditEvent::SecuritySettingsChanged, $tenant, old: ['require_two_factor' => $before], new: ['require_two_factor' => (bool) $require]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Security settings saved.']);
 

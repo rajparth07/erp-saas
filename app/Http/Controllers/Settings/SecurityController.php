@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Domain\Audit\Actions\RecordAudit;
+use App\Domain\Audit\Enums\AuditEvent;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
@@ -55,11 +57,13 @@ class SecurityController extends Controller
     /**
      * Update the user's password.
      */
-    public function update(PasswordUpdateRequest $request, #[CurrentUser] User $user): RedirectResponse
+    public function update(PasswordUpdateRequest $request, #[CurrentUser] User $user, RecordAudit $audit): RedirectResponse
     {
         $user->update([
             'password' => $request->password,
         ]);
+
+        $audit->handle(AuditEvent::PasswordChanged, $user, platform: true);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 

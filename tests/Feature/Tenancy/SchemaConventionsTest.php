@@ -14,10 +14,17 @@ uses(RefreshDatabase::class);
 | the permission package's link tables have no id column (their primary key starts with
 | tenant_id instead), and keep the package's own cascade from a deleted role or permission to its
 | link rows ("framework-owned pivots", database design §3.1).
+|
+| Owner approval, milestone 2.4 (2026-12-12): audit_logs.tenant_id is nullable, because platform
+| events (sign-in attempts, platform admin actions) belong to no business. It still references
+| tenants with RESTRICT and carries UNIQUE(tenant_id, id).
 */
 
 /** Tenant-owned link tables without an id column: their primary key must start with tenant_id. */
 const PIVOTS_WITHOUT_ID = ['model_has_permissions', 'model_has_roles'];
+
+/** Tables whose tenant_id may be NULL: platform events with no business. */
+const PLATFORM_EVENT_TABLES = ['audit_logs'];
 
 /** Foreign keys on tenant-owned tables that may CASCADE on delete. */
 const FRAMEWORK_CASCADES = [
@@ -37,7 +44,7 @@ function tenantOwnedTables(): array
 }
 
 it('finds the tenant-owned tables', function (): void {
-    expect(tenantOwnedTables())->toContain('tenant_user', 'tenant_sequences', 'fixture_widgets', 'fixture_widget_parts');
+    expect(tenantOwnedTables())->toContain('tenant_user', 'tenant_sequences', 'fixture_widgets', 'fixture_widget_parts', 'audit_logs', 'status_transitions', 'idempotency_keys', 'attachments', 'notifications', 'notification_preferences');
 });
 
 it('gives every tenant-owned table UNIQUE(tenant_id, id) for composite foreign keys', function (): void {
@@ -84,7 +91,7 @@ it('makes tenant_id NOT NULL and a RESTRICT foreign key to tenants', function ()
             [$table],
         );
 
-        expect($nullable)->toBe('NO', "{$table}.tenant_id is nullable")
+        expect($nullable)->toBe(in_array($table, PLATFORM_EVENT_TABLES, true) ? 'YES' : 'NO', "{$table}.tenant_id nullability")
             ->and($fk)->not->toBeNull("{$table}.tenant_id has no foreign key to tenants")
             ->and($fk->del)->toBe('RESTRICT')
             ->and($fk->upd)->toBe('RESTRICT');

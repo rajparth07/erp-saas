@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tenancy\Support;
 
+use App\Domain\Tenancy\Events\TenantFilterBypassed;
 use App\Domain\Tenancy\Exceptions\MissingTenantContext;
 use App\Domain\Tenancy\Models\Tenant;
 use Closure;
@@ -86,8 +87,8 @@ final class TenantContext
 
     /**
      * Run a callback without the tenant filter. Only for platform-admin code and reviewed jobs
-     * that must work across businesses. Every use is logged with its reason (moves to the audit
-     * log in milestone 2.4).
+     * that must work across businesses. Every use is logged with its reason and recorded in the
+     * audit log (TenantFilterBypassed, milestone 2.4).
      *
      * @template TReturn
      *
@@ -100,6 +101,8 @@ final class TenantContext
             'reason' => $reason,
             'tenant_id' => $this->idOrNull(),
         ]);
+
+        event(new TenantFilterBypassed($reason, $this->idOrNull()));
 
         $this->bypassDepth++;
 
